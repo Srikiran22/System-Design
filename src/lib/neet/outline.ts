@@ -574,6 +574,15 @@ export const PHASES: Phase[] = [
             topics: ["Retries", "Idempotence"],
           },
           {
+            slug: "logs-metrics-traces",
+            title: "Logs, metrics, and traces",
+            summary: "How you notice a broken service before your users have to tell you.",
+            minutes: 9,
+            skillIds: ["sd-reliability"],
+            kind: "lesson",
+            topics: ["Observability", "Reliability"],
+          },
+          {
             slug: "stop-calling-what-is-broken",
             title: "Stop calling what is broken",
             summary: "Three failures in a row, then leave it alone for a while.",

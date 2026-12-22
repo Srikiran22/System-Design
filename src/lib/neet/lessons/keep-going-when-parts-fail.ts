@@ -688,6 +688,67 @@ either is enough:  1 - (1 - A) × (1 - B)      1 - 0.001 × 0.001        =  99.9
       }),
     ],
   },
+  "logs-metrics-traces": {
+    keep: [
+      "Metrics tell you something is wrong; logs tell you what happened; traces tell you where the time went.",
+      "Alert on symptoms users feel (errors, slowness), not on noisy internal guesses.",
+    ],
+    cards: [
+      {
+        q: "What is the difference between a log, a metric, and a trace?",
+        a: "A metric is a number over time (like error rate). A log is a single event with details. A trace follows one request across every service it touched.",
+      },
+      {
+        q: "Why should alerts fire on error rate or latency instead of high CPU?",
+        a: "Users do not feel CPU directly. A healthy batch job can spike CPU with zero user harm, while a deadlock can drop CPU to 0% and break everything.",
+      },
+    ],
+    blocks: [
+      p(
+        "When something breaks in production, guessing is slow. **Observability** gives you three signals that work together: **metrics** (counts and timings over time), **logs** (structured lines for individual events), and **traces** (one ID carried across every hop of a request).",
+      ),
+      program(
+        "obs.py",
+        `requests = [
+    ("req-1", 200, 42),
+    ("req-2", 200, 38),
+    ("req-3", 500, 310),
+    ("req-4", 200, 45),
+    ("req-5", 503, 290),
+]
+
+total = len(requests)
+errors = sum(1 for _, code, _ in requests if code >= 500)
+slow = sum(1 for _, _, ms in requests if ms > 200)
+avg_ms = sum(ms for _, _, ms in requests) / total
+
+print(f"requests: {total}, errors: {errors} ({errors/total:.0%}), slow: {slow}")
+print(f"avg latency: {avg_ms:.0f} ms")
+print("alert:", "PAGE" if errors / total > 0.1 else "ok")`,
+      ),
+      run(
+        "python obs.py",
+        `requests: 5, errors: 2 (40%), slow: 2
+avg latency: 145 ms
+alert: PAGE`,
+      ),
+      p(
+        "The metric (`errors: 40%`) triggers the page immediately. Then you filter the logs by status `>= 500` to grab `req-3` and `req-5`, and follow their trace IDs to see which downstream dependency stalled.",
+      ),
+      pause({
+        id: "obs-1",
+        skillId: "sd-reliability",
+        q: "An alert says error rate jumped to 20%. Which signal helps you pinpoint which service in a 5-service chain caused the failure?",
+        options: [
+          "A distributed trace sharing one request ID across all five services",
+          "The average CPU usage of the whole cluster",
+          "The total disk space on the load balancer",
+        ],
+        answer: 0,
+        why: "A trace follows a single failing request through every hop and shows exactly which service returned the error or stalled.",
+      }),
+    ],
+  },
 };
 
 export default lessons;
