@@ -1472,6 +1472,70 @@ second 15: ['10.0.0.5']`,
       }),
     ],
   },
+
+  "layers-of-a-cache": {
+    keep: [
+      "Put a cache as close to the reader as its freshness allows.",
+      "Each layer absorbs most of what reaches it, so only a small fraction hits the database.",
+    ],
+    cards: [
+      {
+        q: "Why do large services stack browser, CDN, and application caches?",
+        a: "Each layer trades freshness and control for speed. Together they cut both latency and database load by an order of magnitude.",
+      },
+      {
+        q: "What happens when all cache layers miss at the same time?",
+        a: "The request falls through to the database. If many readers miss on the same key at once, the database can be overwhelmed.",
+      },
+    ],
+    blocks: [
+      p(
+        "A single cache in front of a database helps, but real systems stack several. Static assets stop in the browser or at a CDN edge near the user. Shared API results stop in an in-memory application cache. Only the misses reach the database.",
+      ),
+      program(
+        "layers.py",
+        `layers = [
+    ("browser", 0.50, 0),
+    ("cdn", 0.60, 15),
+    ("app cache", 0.70, 2),
+    ("database", 1.00, 25),
+]
+
+requests = 1000
+total_ms = 0
+remaining = requests
+for name, hit_rate, ms in layers:
+    served = int(round(remaining * hit_rate))
+    remaining -= served
+    total_ms += served * ms
+    print(f"{name:10s}: served {served:4d} at {ms:2d} ms")
+print(f"average: {total_ms / requests:.1f} ms")`,
+      ),
+      run(
+        "python layers.py",
+        `browser   : served  500 at  0 ms
+cdn       : served  300 at 15 ms
+app cache : served  140 at  2 ms
+database  : served   60 at 25 ms
+average: 6.3 ms`,
+      ),
+      p(
+        "Even though every database read takes 25 ms, only 60 of 1,000 requests ever touch it. The average response drops to 6.3 ms without making the database itself any faster.",
+      ),
+      pause({
+        id: "cache-layers-1",
+        skillId: "sd-scale",
+        q: "Where should a personal appointment note that changes every minute be cached?",
+        options: [
+          "On a public CDN for 24 hours",
+          "Either not cached at all or in a short-lived private cache keyed by user",
+          "In the browser forever with no expiry",
+        ],
+        answer: 1,
+        why: "Private, fast-changing data must never sit in a shared public CDN where other users could read it or see stale values.",
+      }),
+    ],
+  },
 };
 
 export default lessons;

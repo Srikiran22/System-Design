@@ -270,6 +270,62 @@ print("no evidence for:", unsupported("booking is safe to use"))`,
       }),
     ],
   },
+
+  "architecture-styles": {
+    keep: [
+      "Every network hop adds latency and a new way to fail.",
+      "Start with a modular monolith; split into services only when team size or scaling forces you to.",
+    ],
+    cards: [
+      {
+        q: "When is a modular monolith better than microservices?",
+        a: "When the team is small, boundaries are still shifting, and you want fast local calls and simple deployments.",
+      },
+      {
+        q: "What cost do microservices always introduce?",
+        a: "Network latency, partial failures, distributed tracing, and harder data consistency across service boundaries.",
+      },
+    ],
+    blocks: [
+      p(
+        "A **layered monolith** keeps everything in one process: UI, business rules, and database access. A **modular monolith** keeps that single deployment while enforcing clean internal boundaries. **Event-driven** systems decouple work through queues. **Microservices** split modules across the network so teams can deploy and scale independently.",
+      ),
+      p(
+        "Every split across the network has a real price. Compare one in-process call with a chain of six network calls:",
+      ),
+      program(
+        "styles.py",
+        `def cost(calls, per_hop_ms, failure_rate):
+    latency = calls * per_hop_ms
+    all_ok = (1 - failure_rate) ** calls
+    return latency, all_ok
+
+for name, hops, hop_ms in [("modular monolith", 1, 0.2), ("microservices", 6, 4.0)]:
+    ms, ok = cost(hops, hop_ms, 0.01)
+    print(f"{name:17s}: {ms:4.1f} ms, {ok:.1%} succeed")`,
+      ),
+      run(
+        "python styles.py",
+        `modular monolith :  0.2 ms, 99.0% succeed
+microservices    : 24.0 ms, 94.1% succeed`,
+      ),
+      p(
+        "Even when each hop succeeds 99% of the time, chaining six of them fails nearly 6% of the time. Choose microservices for organizational independence or sharply different scaling needs, never as a default starting point.",
+      ),
+      pause({
+        id: "arch-styles-1",
+        skillId: "sd-trade-studies",
+        q: "A four-person team is building the first version of a clinic booking app. Which style fits best?",
+        options: [
+          "Twelve microservices with separate databases and a service mesh",
+          "A modular monolith with clear internal folders and one database",
+          "Pure event sourcing across three regions",
+        ],
+        answer: 1,
+        why: "A modular monolith keeps development fast, debugging simple, and lets the team split out a bottleneck later once real load appears.",
+      }),
+    ],
+  },
 };
 
 export default lessons;
