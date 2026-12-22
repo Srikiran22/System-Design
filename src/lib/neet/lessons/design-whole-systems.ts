@@ -2050,6 +2050,69 @@ for users in [1_000, 100_000, 1_000_000, 10_000_000]:
       }),
     ],
   },
+
+  "production-web-app": {
+    keep: [
+      "DNS, TLS, and the database usually dominate the time of a first request.",
+      "A load balancer adds almost no latency but lets you swap and scale servers safely.",
+    ],
+    cards: [
+      {
+        q: "What are the main stops a fresh web request passes through?",
+        a: "DNS lookup, TLS handshake and WAF/edge, load balancer, application server, cache check, and finally the database.",
+      },
+      {
+        q: "Which part of a typical production web request is cheapest in time?",
+        a: "The load balancer itself, usually around 1 ms or less.",
+      },
+    ],
+    blocks: [
+      p(
+        "When someone opens a production web app for the first time, the request crosses half a dozen components before a single row comes back. Seeing the time budget side by side shows you where optimization actually pays off.",
+      ),
+      program(
+        "web_path.py",
+        `steps = [
+    ("dns", 20),
+    ("tls + waf", 15),
+    ("load balancer", 1),
+    ("api server", 8),
+    ("cache miss", 2),
+    ("database", 18),
+]
+
+total = sum(ms for _, ms in steps)
+for name, ms in steps:
+    print(f"{name:14s}: {ms:2d} ms ({ms / total:4.0%})")
+print(f"total         : {total:2d} ms")`,
+      ),
+      run(
+        "python web_path.py",
+        `dns           : 20 ms ( 31%)
+tls + waf     : 15 ms ( 23%)
+load balancer :  1 ms (  2%)
+api server    :  8 ms ( 12%)
+cache miss    :  2 ms (  3%)
+database      : 18 ms ( 28%)
+total         : 64 ms`,
+      ),
+      p(
+        "DNS, TLS, and the database account for over 80% of that first request. Tuning your API server code by a millisecond barely moves the needle compared to keeping connections warm or indexing the slow query.",
+      ),
+      pause({
+        id: "prod-web-app-1",
+        skillId: "sd-requirements",
+        q: "A fresh request takes 64 ms total: 20 ms DNS, 15 ms TLS, 1 ms load balancer, 8 ms API, 2 ms cache miss, 18 ms DB. What helps returning users most?",
+        options: [
+          "Remove the load balancer to save 1 ms",
+          "Keep DNS/TLS connections warm and serve repeat reads from the cache",
+          "Rewrite the API server in a different language",
+        ],
+        answer: 1,
+        why: "Reusing the DNS and TLS connection removes up to 35 ms, and hitting the cache removes another 18 ms — far more than any micro-optimization.",
+      }),
+    ],
+  },
 };
 
 export default lessons;
