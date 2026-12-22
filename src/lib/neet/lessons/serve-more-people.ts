@@ -1,19 +1,5 @@
 import type { LessonBody } from "../types";
-import {
-  diagram,
-  h2,
-  links,
-  note,
-  ol,
-  p,
-  pause,
-  primer,
-  program,
-  run,
-  table,
-  ul,
-  yourTurn,
-} from "./blocks";
+import { box, diagram, h2, lines, links, note, ol, p, pause, primer, program, run, table, ul, yourTurn } from "./blocks";
 
 const lessons: Record<string, LessonBody> = {
   "why-busy-is-slow": {
@@ -452,16 +438,16 @@ for rule in [by_remainder, by_best_score]:
           { id: "a", label: "Booking server A", kind: "service", at: [2, 0] },
           { id: "b", label: "Booking server B", kind: "service", at: [2, 1] },
           { id: "c", label: "Booking server C", kind: "service", at: [2, 2] },
-          { id: "db", label: "Database", kind: "store", at: [3, 1] },
+          { id: "store", label: "Database", kind: "store", at: [3, 1] },
         ],
         edges: [
           { from: "phones", to: "lb" },
           { from: "lb", to: "a" },
           { from: "lb", to: "b" },
           { from: "lb", to: "c" },
-          { from: "a", to: "db" },
-          { from: "b", to: "db" },
-          { from: "c", to: "db" },
+          { from: "a", to: "store" },
+          { from: "b", to: "store" },
+          { from: "c", to: "store" },
         ],
       }),
       p("This is a **load balancer**. It does three things for you:"),
@@ -989,14 +975,14 @@ print(f"{1000 - database['views']} views lost")`,
         nodes: [
           { id: "phone", label: "Phone", kind: "client", at: [0, 0] },
           { id: "svc", label: "Booking service", kind: "service", at: [1, 0] },
-          { id: "db", label: "Database", kind: "store", at: [2, 0] },
+          { id: "store", label: "Database", kind: "store", at: [2, 0] },
           { id: "q", label: "Queue", kind: "queue", at: [1, 1] },
           { id: "w", label: "Workers", kind: "service", at: [2, 1], many: true },
           { id: "text", label: "Text company", kind: "network", at: [3, 1] },
         ],
         edges: [
           { from: "phone", to: "svc" },
-          { from: "svc", to: "db" },
+          { from: "svc", to: "store" },
           { from: "svc", to: "q" },
           { from: "q", to: "w" },
           { from: "w", to: "text" },
@@ -1492,6 +1478,17 @@ second 15: ['10.0.0.5']`,
       p(
         "A single cache in front of a database helps, but real systems stack several. Static assets stop in the browser or at a CDN edge near the user. Shared API results stop in an in-memory application cache. Only the misses reach the database.",
       ),
+      diagram({
+        title: "Four layers in front of the data",
+        alt: "A request goes through the browser cache, then a CDN, then an application cache, and only misses reach the database.",
+        nodes: [
+          box("browser", "Browser", "client", [0, 0]),
+          box("cdn", "CDN", "network", [1, 0]),
+          box("cache", "App cache", "cache", [2, 0]),
+          box("db", "Database", "store", [3, 0]),
+        ],
+        edges: lines("browser → cdn: miss", "cdn → cache: miss", "cache → db: miss"),
+        }),
       program(
         "layers.py",
         `layers = [
