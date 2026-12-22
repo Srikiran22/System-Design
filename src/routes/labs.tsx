@@ -194,6 +194,23 @@ function MilestoneCard({ milestone }: { milestone: CapstoneMilestone }) {
       <h3 className="mt-2 text-2xl">{milestone.title}</h3>
       <p className="mt-2 max-w-[43rem]">{milestone.prompt}</p>
 
+      {milestone.upstreamMilestoneIds.length > 0 && (
+        <p className="mt-3 text-sm text-muted">
+          Builds on:{" "}
+          {milestone.upstreamMilestoneIds.map((id, i) => (
+            <span key={id}>
+              {i > 0 && ", "}
+              <a
+                href={`#${id}`}
+                className="text-accent underline decoration-accent-dim underline-offset-4 hover:text-white"
+              >
+                {id.replace(/^cap-m(\d+)-.*$/, "Step $1")}
+              </a>
+            </span>
+          ))}
+        </p>
+      )}
+
       <ul className="mt-4 max-w-[43rem] list-[square] space-y-1.5 pl-6 marker:text-muted">
         {milestone.deliverables.map((d) => (
           <li key={d}>{d}</li>
@@ -447,6 +464,31 @@ function PracticePage() {
             <p className="mt-2 max-w-[43rem]">{capstone.summary}</p>
             <p className="mt-2 max-w-[43rem] text-sm text-muted">{capstone.disclaimer}</p>
           </div>
+
+          <ol
+            aria-label="Project milestones overview"
+            className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3"
+          >
+            {capstone.milestones.map((m) => (
+              <li key={m.id}>
+                <a
+                  href={`#${m.id}`}
+                  className="block border border-line bg-surface-1 px-4 py-3 text-sm hover:border-accent"
+                >
+                  <span className="font-mono text-xs text-accent">Step {m.order}</span>
+                  <span className="mt-0.5 block font-bold text-white">{m.title}</span>
+                  {m.upstreamMilestoneIds.length > 0 && (
+                    <span className="mt-1 block text-xs text-muted">
+                      Depends on{" "}
+                      {m.upstreamMilestoneIds
+                        .map((id) => id.replace(/^cap-m(\d+)-.*$/, "Step $1"))
+                        .join(", ")}
+                    </span>
+                  )}
+                </a>
+              </li>
+            ))}
+          </ol>
 
           {capstone.milestones.map((milestone) => (
             <div key={milestone.id} className="space-y-6">

@@ -87,6 +87,7 @@ export function Program({ block }: { block: Extract<Block, { t: "code" }> }) {
 /** A command and what it prints. */
 export function Run({ block }: { block: Extract<Block, { t: "run" }> }) {
   const { cmd, out, server, varies } = block;
+  const [shown, setShown] = useState(false);
   return (
     <Frame
       title={
@@ -101,8 +102,30 @@ export function Run({ block }: { block: Extract<Block, { t: "run" }> }) {
       <code>
         <span className="select-none text-muted">$ </span>
         <span className="font-bold">{cmd}</span>
-        {"\n"}
-        <samp className="font-mono text-text">{out}</samp>
+        {shown ? (
+          <>
+            {"\n"}
+            <samp className="font-mono text-text">{out}</samp>
+            {"\n"}
+            <button
+              type="button"
+              onClick={() => setShown(false)}
+              className="mt-2 font-sans text-xs text-muted underline underline-offset-4 hover:text-white"
+            >
+              Hide output
+            </button>
+          </>
+        ) : (
+          <span className="mt-2 block font-sans">
+            <button
+              type="button"
+              onClick={() => setShown(true)}
+              className="text-sm text-accent underline decoration-accent-dim underline-offset-4 hover:text-white"
+            >
+              Predict the output, then show it
+            </button>
+          </span>
+        )}
       </code>
     </Frame>
   );
