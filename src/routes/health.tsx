@@ -121,14 +121,7 @@ function SystemHealthPage() {
             <Field label="Blocked / Unreachable">{s.inaccessible}</Field>
             <Field label="Unaudited Register Entries">{s.unverifiedRegistry}</Field>
           </dl>
-          <div className="mt-5 flex flex-wrap gap-3 text-xs">
-            <Link href="/sources" className="font-medium text-accent hover:underline">
-              Inspect source register →
-            </Link>
-            <Link href="/coverage" className="font-medium text-muted hover:text-text">
-              View full extraction audit →
-            </Link>
-          </div>
+
         </div>
 
         <div className="rounded-3xl bg-surface p-6">

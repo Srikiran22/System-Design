@@ -8,28 +8,29 @@ import {
   Scripts,
   type ErrorComponentProps,
 } from "@tanstack/react-router";
-import { useEffect, type ReactNode } from "react";
+import type { ReactNode } from "react";
+import { useEffect } from "react";
 
 import appCss from "../styles.css?url";
-import { reportLovableError } from "../lib/lovable-error-reporting";
-import Nav from "@/components/neet/Nav";
 import Footer from "@/components/neet/Footer";
-import CommandPalette from "@/components/neet/CommandPalette";
 import ProgressSync from "@/components/neet/ProgressSync";
+import SearchBox from "@/components/neet/SearchBox";
+import Sidebar from "@/components/neet/Sidebar";
 import { Toaster } from "@/components/ui/sonner";
 import { authClient } from "@/lib/neet/auth-client";
+import { listCourses } from "@/lib/neet/curriculum.functions";
 import { setActiveUser } from "@/lib/neet/store";
 
 function NotFoundComponent() {
   return (
-    <div className="mx-auto max-w-2xl px-5 py-32 text-center">
-      <p className="section-label text-accent">404 · Not Found</p>
-      <h1 className="section-title mt-2 text-5xl text-text">Off the map.</h1>
-      <p className="mt-4 text-muted">
-        That page does not exist. Explore the curriculum paths, or press ⌘K to search.
+    <div className="page">
+      <h1 className="ruled max-w-[56rem] text-4xl">This page is not here</h1>
+      <p className="mt-5 max-w-[43rem]">
+        The address may be wrong, or the page belonged to an older version of the course. Everything
+        there is now starts from the path.
       </p>
-      <Link to="/paths" className="btn-ink mt-8 inline-flex">
-        Browse curriculum
+      <Link to="/" className="btn-ink mt-7">
+        Go to the path
       </Link>
     </div>
   );
@@ -38,41 +39,36 @@ function NotFoundComponent() {
 function ErrorComponent({ error, reset }: ErrorComponentProps) {
   console.error(error);
   const router = useRouter();
-  useEffect(() => {
-    reportLovableError(error, { boundary: "tanstack_root_error_component" });
-  }, [error]);
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-bg px-4">
-      <div className="max-w-md rounded-lg border border-line bg-surface-2 p-8 text-center">
-        <p className="section-label text-magenta">Runtime Error</p>
-        <h1 className="font-display text-2xl font-bold tracking-tight text-text">
-          This page didn&apos;t load
-        </h1>
-        <p className="mt-2 text-sm text-muted">
-          Something went wrong on our end. You can try refreshing or head back home.
-        </p>
-        <div className="mt-6 flex flex-wrap justify-center gap-3">
-          <button
-            type="button"
-            onClick={() => {
-              router.invalidate();
-              reset();
-            }}
-            className="btn-ink text-sm"
-          >
-            Try again
-          </button>
-          <a href="/" className="btn-soft text-sm">
-            Go home
-          </a>
-        </div>
+    <div className="page">
+      <h1 className="ruled max-w-[56rem] text-4xl">This page did not load</h1>
+      <p className="mt-5 max-w-[43rem]">
+        Something went wrong on our side. Your progress is safe. Try again, or go back to the start.
+      </p>
+      <div className="mt-7 flex flex-wrap gap-3">
+        <button
+          type="button"
+          onClick={() => {
+            router.invalidate();
+            reset();
+          }}
+          className="btn-ink"
+        >
+          Try again
+        </button>
+        <a href="/" className="btn-soft">
+          Go to the start
+        </a>
       </div>
     </div>
   );
 }
 
 export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()({
+  // The path, for the sidebar and every page of the course. One request serves the whole visit.
+  loader: async () => (await listCourses({ data: {} })).courses,
+  staleTime: Infinity,
   head: () => ({
     meta: [
       { charSet: "utf-8" },
@@ -80,7 +76,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { title: "NEET" },
       {
         name: "description",
-        content: "A practical learning space for systems thinking, system design, and engineering.",
+        content: "A guided path through system design, with programs you run yourself.",
       },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
@@ -90,13 +86,14 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { rel: "preconnect", href: "https://fonts.gstatic.com", crossOrigin: "anonymous" },
       {
         rel: "stylesheet",
-        href: "https://fonts.googleapis.com/css2?family=Doto:wght@400;700&family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap",
+        href: "https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700&family=PT+Sans:ital,wght@0,400;0,700;1,400&display=swap",
       },
       {
         rel: "stylesheet",
         href: appCss,
       },
-      { rel: "icon", href: "/favicon.ico", type: "image/x-icon" },
+      { rel: "icon", href: "/favicon.svg", type: "image/svg+xml" },
+      { rel: "icon", href: "/favicon.ico", sizes: "32x32" },
     ],
   }),
   shellComponent: RootShell,
@@ -111,7 +108,7 @@ function RootShell({ children }: { children: ReactNode }) {
       <head>
         <HeadContent />
       </head>
-      <body className="flex min-h-screen flex-col bg-bg text-text antialiased">
+      <body>
         {children}
         <Scripts />
       </body>
@@ -139,19 +136,24 @@ function RootComponent() {
 
   return (
     <QueryClientProvider client={queryClient}>
-      {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
       <a
         href="#main"
-        className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-[100] focus:rounded-md focus:bg-accent focus:px-3 focus:py-2 focus:font-semibold focus:text-bg"
+        className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-[100] focus:bg-accent focus:px-3 focus:py-2 focus:font-bold focus:text-side"
       >
         Skip to content
       </a>
-      <Nav />
-      <main id="main" className="flex-1">
-        <Outlet />
-      </main>
-      <Footer />
-      <CommandPalette />
+      <div className="lg:grid lg:grid-cols-[19rem_minmax(0,1fr)]">
+        <div className="contents lg:block lg:bg-side">
+          <Sidebar />
+        </div>
+        <div className="flex min-h-[calc(100vh-3.5rem)] flex-col lg:min-h-screen">
+          <main id="main" className="flex-1">
+            <Outlet />
+          </main>
+          <Footer />
+        </div>
+      </div>
+      <SearchBox />
       <ProgressSync />
       <Toaster position="bottom-center" theme="dark" />
     </QueryClientProvider>

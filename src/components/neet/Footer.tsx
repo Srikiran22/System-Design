@@ -1,50 +1,23 @@
-import Link from "@/components/neet/AppLink";
+import Link from "./AppLink";
+
+const LINKS = [
+  { href: "/method", label: "How progress is measured" },
+  { href: "/careers", label: "Jobs this leads to" },
+  { href: "/health", label: "Status" },
+];
 
 export default function Footer() {
   return (
-    <footer className="mt-20 border-t border-line bg-surface-1 py-12">
-      <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-        <div className="flex flex-col items-start justify-between gap-8 md:flex-row md:items-center">
-          <div className="flex items-center gap-3">
-            <span className="flex h-7 w-7 items-center justify-center rounded bg-accent font-display text-xs font-bold text-bg">
-              N
-            </span>
-            <div>
-              <span className="font-display text-sm font-bold tracking-tight text-text">NEET</span>
-            </div>
-          </div>
-
-          <nav
-            aria-label="Footer navigation"
-            className="flex flex-wrap gap-x-6 gap-y-2 text-xs text-muted"
-          >
-            <Link href="/paths" className="transition-colors hover:text-accent">
-              Courses
+    <footer className="border-t border-line px-5 py-6 text-sm text-muted sm:px-8 lg:px-12">
+      <ul className="flex flex-wrap gap-x-6 gap-y-2">
+        {LINKS.map(({ href, label }) => (
+          <li key={href}>
+            <Link href={href} className="hover:text-white">
+              {label}
             </Link>
-            <Link href="/library" className="transition-colors hover:text-accent">
-              Library
-            </Link>
-            <Link href="/sources" className="transition-colors hover:text-accent">
-              Sources
-            </Link>
-            <Link href="/coverage" className="transition-colors hover:text-accent">
-              Coverage
-            </Link>
-            <Link href="/careers" className="transition-colors hover:text-accent">
-              Careers
-            </Link>
-            <Link href="/method" className="transition-colors hover:text-accent">
-              Method
-            </Link>
-            <Link href="/me/calibration" className="transition-colors hover:text-accent">
-              Calibration
-            </Link>
-            <Link href="/health" className="transition-colors hover:text-accent">
-              Status
-            </Link>
-          </nav>
-        </div>
-      </div>
+          </li>
+        ))}
+      </ul>
     </footer>
   );
 }

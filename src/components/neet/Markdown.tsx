@@ -28,13 +28,13 @@ function enrichMarkdownCitations(body: string): string {
         // Check for multiple or single S-id: e.g. S01, S02 or S274, S275
         const sMatches = trimmed.match(/S\d{2,3}/g);
         if (sMatches && sMatches.length > 0 && /^[S\d\s,–—-]+$/.test(trimmed)) {
-          return sMatches.map((sid: string) => `[${sid}](/sources#${sid})`).join(" ");
+          return sMatches.map((sid: string) => `[${sid}](#cited-sources)`).join(" ");
         }
 
         // Check verified alias table only (never fabricate unmapped standard links)
         if (CITATION_ALIASES[trimmed]) {
           const canonical = CITATION_ALIASES[trimmed];
-          return `[${trimmed}](/sources#${canonical})`;
+          return `[${trimmed}](#cited-sources)`;
         }
 
         return match;
@@ -54,7 +54,7 @@ function CitationPill({
 }) {
   const canonicalId = CITATION_ALIASES[sourceId] || sourceId;
   const enriched = citationMap?.[canonicalId];
-  const href = `/sources#${canonicalId}`;
+  const href = "#cited-sources";
   const displayLabel = label.startsWith("[") && label.endsWith("]") ? label : `[${label}]`;
 
   if (!enriched) {

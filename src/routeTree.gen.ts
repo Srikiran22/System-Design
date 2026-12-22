@@ -13,20 +13,18 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as AuthenticatedRouteRouteImport } from './routes/_authenticated/route'
 import { Route as AuthRouteImport } from './routes/auth'
 import { Route as CareersRouteImport } from './routes/careers'
-import { Route as CoverageRouteImport } from './routes/coverage'
 import { Route as ExercisesRouteImport } from './routes/exercises'
 import { Route as HealthRouteImport } from './routes/health'
 import { Route as LabsRouteImport } from './routes/labs'
 import { Route as MethodRouteImport } from './routes/method'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
-import { Route as SourcesRouteImport } from './routes/sources'
 import { Route as LibraryIndexRouteImport } from './routes/library.index'
 import { Route as LibrarySlugRouteImport } from './routes/library.$slug'
 import { Route as PathsIndexRouteImport } from './routes/paths.index'
 import { Route as PathsSlugRouteImport } from './routes/paths.$slug'
 import { Route as AuthenticatedMeIndexRouteImport } from './routes/_authenticated/me.index'
 import { Route as AuthenticatedMeCalibrationRouteImport } from './routes/_authenticated/me.calibration'
-import { Route as AuthenticatedLearnPathLessonRouteImport } from './routes/_authenticated/learn.$path.$lesson'
+import { Route as LearnPathLessonRouteImport } from './routes/learn.$path.$lesson'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -45,11 +43,6 @@ const AuthRoute = AuthRouteImport.update({
 const CareersRoute = CareersRouteImport.update({
   id: '/careers',
   path: '/careers',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const CoverageRoute = CoverageRouteImport.update({
-  id: '/coverage',
-  path: '/coverage',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ExercisesRoute = ExercisesRouteImport.update({
@@ -75,11 +68,6 @@ const MethodRoute = MethodRouteImport.update({
 const ResetPasswordRoute = ResetPasswordRouteImport.update({
   id: '/reset-password',
   path: '/reset-password',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const SourcesRoute = SourcesRouteImport.update({
-  id: '/sources',
-  path: '/sources',
   getParentRoute: () => rootRouteImport,
 } as any)
 const LibraryIndexRoute = LibraryIndexRouteImport.update({
@@ -113,50 +101,45 @@ const AuthenticatedMeCalibrationRoute =
     path: '/me/calibration',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
-const AuthenticatedLearnPathLessonRoute =
-  AuthenticatedLearnPathLessonRouteImport.update({
-    id: '/learn/$path/$lesson',
-    path: '/learn/$path/$lesson',
-    getParentRoute: () => AuthenticatedRouteRoute,
-  } as any)
+const LearnPathLessonRoute = LearnPathLessonRouteImport.update({
+  id: '/learn/$path/$lesson',
+  path: '/learn/$path/$lesson',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/auth': typeof AuthRoute
   '/careers': typeof CareersRoute
-  '/coverage': typeof CoverageRoute
   '/exercises': typeof ExercisesRoute
   '/health': typeof HealthRoute
   '/labs': typeof LabsRoute
   '/method': typeof MethodRoute
   '/reset-password': typeof ResetPasswordRoute
-  '/sources': typeof SourcesRoute
   '/library/$slug': typeof LibrarySlugRoute
   '/paths/$slug': typeof PathsSlugRoute
   '/library/': typeof LibraryIndexRoute
   '/paths/': typeof PathsIndexRoute
   '/me/calibration': typeof AuthenticatedMeCalibrationRoute
+  '/learn/$path/$lesson': typeof LearnPathLessonRoute
   '/me/': typeof AuthenticatedMeIndexRoute
-  '/learn/$path/$lesson': typeof AuthenticatedLearnPathLessonRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/auth': typeof AuthRoute
   '/careers': typeof CareersRoute
-  '/coverage': typeof CoverageRoute
   '/exercises': typeof ExercisesRoute
   '/health': typeof HealthRoute
   '/labs': typeof LabsRoute
   '/method': typeof MethodRoute
   '/reset-password': typeof ResetPasswordRoute
-  '/sources': typeof SourcesRoute
   '/library/$slug': typeof LibrarySlugRoute
   '/paths/$slug': typeof PathsSlugRoute
   '/library': typeof LibraryIndexRoute
   '/paths': typeof PathsIndexRoute
   '/me/calibration': typeof AuthenticatedMeCalibrationRoute
+  '/learn/$path/$lesson': typeof LearnPathLessonRoute
   '/me': typeof AuthenticatedMeIndexRoute
-  '/learn/$path/$lesson': typeof AuthenticatedLearnPathLessonRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -164,20 +147,18 @@ export interface FileRoutesById {
   '/_authenticated': typeof AuthenticatedRouteRouteWithChildren
   '/auth': typeof AuthRoute
   '/careers': typeof CareersRoute
-  '/coverage': typeof CoverageRoute
   '/exercises': typeof ExercisesRoute
   '/health': typeof HealthRoute
   '/labs': typeof LabsRoute
   '/method': typeof MethodRoute
   '/reset-password': typeof ResetPasswordRoute
-  '/sources': typeof SourcesRoute
   '/library/$slug': typeof LibrarySlugRoute
   '/paths/$slug': typeof PathsSlugRoute
   '/library/': typeof LibraryIndexRoute
   '/paths/': typeof PathsIndexRoute
   '/_authenticated/me/calibration': typeof AuthenticatedMeCalibrationRoute
+  '/learn/$path/$lesson': typeof LearnPathLessonRoute
   '/_authenticated/me/': typeof AuthenticatedMeIndexRoute
-  '/_authenticated/learn/$path/$lesson': typeof AuthenticatedLearnPathLessonRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -185,59 +166,53 @@ export interface FileRouteTypes {
     | '/'
     | '/auth'
     | '/careers'
-    | '/coverage'
     | '/exercises'
     | '/health'
     | '/labs'
     | '/method'
     | '/reset-password'
-    | '/sources'
     | '/library/$slug'
     | '/paths/$slug'
     | '/library/'
     | '/paths/'
     | '/me/calibration'
-    | '/me/'
     | '/learn/$path/$lesson'
+    | '/me/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
     | '/auth'
     | '/careers'
-    | '/coverage'
     | '/exercises'
     | '/health'
     | '/labs'
     | '/method'
     | '/reset-password'
-    | '/sources'
     | '/library/$slug'
     | '/paths/$slug'
     | '/library'
     | '/paths'
     | '/me/calibration'
-    | '/me'
     | '/learn/$path/$lesson'
+    | '/me'
   id:
     | '__root__'
     | '/'
     | '/_authenticated'
     | '/auth'
     | '/careers'
-    | '/coverage'
     | '/exercises'
     | '/health'
     | '/labs'
     | '/method'
     | '/reset-password'
-    | '/sources'
     | '/library/$slug'
     | '/paths/$slug'
     | '/library/'
     | '/paths/'
     | '/_authenticated/me/calibration'
+    | '/learn/$path/$lesson'
     | '/_authenticated/me/'
-    | '/_authenticated/learn/$path/$lesson'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -245,17 +220,16 @@ export interface RootRouteChildren {
   AuthenticatedRouteRoute: typeof AuthenticatedRouteRouteWithChildren
   AuthRoute: typeof AuthRoute
   CareersRoute: typeof CareersRoute
-  CoverageRoute: typeof CoverageRoute
   ExercisesRoute: typeof ExercisesRoute
   HealthRoute: typeof HealthRoute
   LabsRoute: typeof LabsRoute
   MethodRoute: typeof MethodRoute
   ResetPasswordRoute: typeof ResetPasswordRoute
-  SourcesRoute: typeof SourcesRoute
   LibrarySlugRoute: typeof LibrarySlugRoute
   PathsSlugRoute: typeof PathsSlugRoute
   LibraryIndexRoute: typeof LibraryIndexRoute
   PathsIndexRoute: typeof PathsIndexRoute
+  LearnPathLessonRoute: typeof LearnPathLessonRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -286,13 +260,6 @@ declare module '@tanstack/react-router' {
       path: '/careers'
       fullPath: '/careers'
       preLoaderRoute: typeof CareersRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/coverage': {
-      id: '/coverage'
-      path: '/coverage'
-      fullPath: '/coverage'
-      preLoaderRoute: typeof CoverageRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/exercises': {
@@ -328,13 +295,6 @@ declare module '@tanstack/react-router' {
       path: '/reset-password'
       fullPath: '/reset-password'
       preLoaderRoute: typeof ResetPasswordRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/sources': {
-      id: '/sources'
-      path: '/sources'
-      fullPath: '/sources'
-      preLoaderRoute: typeof SourcesRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/library/': {
@@ -379,12 +339,12 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedMeCalibrationRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
-    '/_authenticated/learn/$path/$lesson': {
-      id: '/_authenticated/learn/$path/$lesson'
+    '/learn/$path/$lesson': {
+      id: '/learn/$path/$lesson'
       path: '/learn/$path/$lesson'
       fullPath: '/learn/$path/$lesson'
-      preLoaderRoute: typeof AuthenticatedLearnPathLessonRouteImport
-      parentRoute: typeof AuthenticatedRouteRoute
+      preLoaderRoute: typeof LearnPathLessonRouteImport
+      parentRoute: typeof rootRouteImport
     }
   }
 }
@@ -392,13 +352,11 @@ declare module '@tanstack/react-router' {
 interface AuthenticatedRouteRouteChildren {
   AuthenticatedMeCalibrationRoute: typeof AuthenticatedMeCalibrationRoute
   AuthenticatedMeIndexRoute: typeof AuthenticatedMeIndexRoute
-  AuthenticatedLearnPathLessonRoute: typeof AuthenticatedLearnPathLessonRoute
 }
 
 const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedMeCalibrationRoute: AuthenticatedMeCalibrationRoute,
   AuthenticatedMeIndexRoute: AuthenticatedMeIndexRoute,
-  AuthenticatedLearnPathLessonRoute: AuthenticatedLearnPathLessonRoute,
 }
 
 const AuthenticatedRouteRouteWithChildren =
@@ -409,17 +367,16 @@ const rootRouteChildren: RootRouteChildren = {
   AuthenticatedRouteRoute: AuthenticatedRouteRouteWithChildren,
   AuthRoute: AuthRoute,
   CareersRoute: CareersRoute,
-  CoverageRoute: CoverageRoute,
   ExercisesRoute: ExercisesRoute,
   HealthRoute: HealthRoute,
   LabsRoute: LabsRoute,
   MethodRoute: MethodRoute,
   ResetPasswordRoute: ResetPasswordRoute,
-  SourcesRoute: SourcesRoute,
   LibrarySlugRoute: LibrarySlugRoute,
   PathsSlugRoute: PathsSlugRoute,
   LibraryIndexRoute: LibraryIndexRoute,
   PathsIndexRoute: PathsIndexRoute,
+  LearnPathLessonRoute: LearnPathLessonRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

@@ -1,4 +1,5 @@
-import { LABS, PATHS, SKILLS, allLessons, lessonKey } from "./content";
+import { SKILLS, allLessons, lessonKey } from "./content";
+import { LABS } from "./practice/labs";
 import type { BloomLevel, Discipline, EvidenceType } from "./types";
 
 export const COMPETENCY_MODEL_VERSION = "2.0.0";

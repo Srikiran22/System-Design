@@ -1,9 +1,12 @@
 import { useState } from "react";
 import Link from "@/components/neet/AppLink";
-import { DISCIPLINES, LABS, PATHS, STAGES, SKILLS } from "@/lib/neet/content";
+import { useCourse } from "@/hooks/use-course";
+import { DISCIPLINES, STAGES, SKILLS } from "@/lib/neet/content";
+import { LABS } from "@/lib/neet/practice/labs";
 import { ROLE_PROFILES, competencyById, roleProfileById } from "@/lib/neet/competencies";
 import { pathProgress } from "@/lib/neet/derive";
-import { CAPSTONE_PROJECT, SCENARIOS } from "@/lib/neet/rubrics";
+import { CAPSTONE_PROJECT } from "@/lib/neet/practice/capstone";
+import { SCENARIOS } from "@/lib/neet/practice/scenarios";
 import {
   calibration,
   computeAll,
@@ -32,6 +35,7 @@ const PRIORITY_LABEL = {
 } as const;
 
 export default function Dashboard({ goalTexts = [] }: { goalTexts?: string[] }) {
+  const phases = useCourse();
   const hydrated = useHydrated();
   const { evidence, completed, saved, labAttempts, scenarios, capstone, targetRoleId } =
     useProgress();
@@ -112,13 +116,6 @@ export default function Dashboard({ goalTexts = [] }: { goalTexts?: string[] }) 
             >
               Open Practice Studio
             </Link>
-            <button
-              type="button"
-              onClick={actions.loadDemo}
-              className="rounded-full border border-line px-5 py-2.5 text-sm text-muted hover:text-text"
-            >
-              Load sample evidence
-            </button>
           </div>
         </div>
       )}
@@ -282,7 +279,7 @@ export default function Dashboard({ goalTexts = [] }: { goalTexts?: string[] }) 
               <span className="text-[11px] text-muted">Separate from mastery</span>
             </div>
             <ul className="mt-4 space-y-4">
-              {PATHS.map((p) => {
+              {phases.map((p) => {
                 const pr = pathProgress(p, completed);
                 return (
                   <li key={p.slug}>
@@ -564,13 +561,6 @@ export default function Dashboard({ goalTexts = [] }: { goalTexts?: string[] }) 
 
       {!empty && (
         <div className="flex flex-wrap gap-3 text-sm">
-          <button
-            type="button"
-            onClick={actions.loadDemo}
-            className="text-muted underline underline-offset-4 hover:text-text"
-          >
-            Load sample evidence
-          </button>
           {confirmingReset ? (
             <span className="inline-flex items-center gap-2">
               <button

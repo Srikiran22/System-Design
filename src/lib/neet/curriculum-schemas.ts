@@ -1,12 +1,16 @@
 import { z } from "zod";
-import type { Block, Discipline, Lab, Module, Path } from "./types";
-import type { CompetencyDefinition, IncoseCrosswalkEntry, RoleProfile } from "./competencies";
 import type {
-  CapstoneChangeImpact,
-  CapstoneMilestone,
-  RubricDefinition,
-  ScenarioChallenge,
-} from "./rubrics";
+  Block,
+  Discipline,
+  Lab,
+  Lesson,
+  LessonOutline,
+  ListItem,
+  ModuleOutline,
+  Phase,
+} from "./types";
+import type { CompetencyDefinition, IncoseCrosswalkEntry, RoleProfile } from "./competencies";
+import type { CapstoneProject, RubricDefinition, ScenarioChallenge } from "./rubrics";
 
 /**
  * Shared Zod validation schemas & machine-readable API contracts for dynamic
@@ -57,12 +61,32 @@ export const disciplineSchema = z.enum(["thinking", "design", "engineering"]);
 export const publishStatusSchema = z.enum(["draft", "published", "archived"]);
 export const courseLevelSchema = z.enum(["Beginner", "Intermediate", "Advanced", "Expert"]);
 
+/** A bare file name: lesson programs are saved side by side, never in another folder. */
+const lessonFileSchema = z
+  .string()
+  .trim()
+  .max(80)
+  .regex(/^[A-Za-z0-9_-]+\.[a-z0-9]+$/, "Use a plain file name such as waiting.py");
+
+const listItemSchema: z.ZodType<ListItem> = z.lazy(() =>
+  z.union([
+    z.string().trim().min(1).max(1000),
+    z.object({
+      text: z.string().trim().min(1).max(1000),
+      items: z.array(listItemSchema).min(1).max(30),
+    }),
+  ]),
+);
+
+const diagramKindSchema = z.enum(["client", "network", "service", "cache", "queue", "store"]);
+
 export const lessonBlockSchema: z.ZodType<Block> = z.discriminatedUnion("t", [
   z.object({ t: z.literal("h2"), text: z.string().trim().min(1).max(200) }),
   z.object({ t: z.literal("p"), text: z.string().trim().min(1).max(8000) }),
   z.object({
     t: z.literal("ul"),
-    items: z.array(z.string().trim().min(1).max(1000)).min(1).max(30),
+    items: z.array(listItemSchema).min(1).max(40),
+    ordered: z.boolean().optional(),
   }),
   z.object({
     t: z.literal("callout"),
@@ -74,6 +98,117 @@ export const lessonBlockSchema: z.ZodType<Block> = z.discriminatedUnion("t", [
     t: z.literal("code"),
     text: z.string().min(1).max(12000),
     label: z.string().trim().max(120).optional(),
+    file: lessonFileSchema.optional(),
+  }),
+  z.object({
+    t: z.literal("change"),
+    file: lessonFileSchema,
+    from: z.string().min(1).max(2000),
+    to: z.string().min(1).max(2000),
+  }),
+  z.object({
+    t: z.literal("run"),
+    cmd: z.string().trim().min(1).max(300),
+    out: z.string().max(6000),
+    server: z.string().trim().min(1).max(300).optional(),
+    varies: z.boolean().optional(),
+  }),
+  z
+    .object({
+      t: z.literal("plot"),
+      title: z.string().trim().min(1).max(200),
+      xLabel: z.string().trim().min(1).max(80),
+      yLabel: z.string().trim().min(1).max(80),
+      x: z.array(z.string().trim().min(1).max(20)).min(2).max(60),
+      lines: z
+        .array(
+          z.object({
+            name: z.string().trim().min(1).max(60),
+            values: z.array(z.number()).min(2).max(60),
+          }),
+        )
+        .min(1)
+        .max(4),
+      mark: z.object({ value: z.number(), label: z.string().trim().min(1).max(60) }).optional(),
+      alt: z.string().trim().min(5).max(600),
+    })
+    .refine((plot) => plot.lines.every((line) => line.values.length === plot.x.length), {
+      message: "Every line needs one value for each x label",
+      path: ["lines"],
+    }),
+  z
+    .object({
+      t: z.literal("table"),
+      head: z.array(z.string().trim().max(120)).min(2).max(6),
+      rows: z
+        .array(z.array(z.string().trim().max(1200)))
+        .min(1)
+        .max(60),
+      caption: z.string().trim().max(400).optional(),
+    })
+    .refine((table) => table.rows.every((row) => row.length === table.head.length), {
+      message: "Every row needs one cell for each heading",
+      path: ["rows"],
+    }),
+  z
+    .object({
+      t: z.literal("diagram"),
+      title: z.string().trim().min(1).max(200),
+      alt: z.string().trim().min(5).max(1000),
+      nodes: z
+        .array(
+          z.object({
+            id: z.string().trim().min(1).max(40),
+            label: z.string().trim().min(1).max(60),
+            kind: diagramKindSchema,
+            at: z.tuple([z.number().min(0).max(12), z.number().min(0).max(12)]),
+            many: z.boolean().optional(),
+          }),
+        )
+        .min(2)
+        .max(40),
+      edges: z
+        .array(
+          z.object({
+            from: z.string().trim().min(1).max(40),
+            to: z.string().trim().min(1).max(40),
+            label: z.string().trim().max(60).optional(),
+            dashed: z.boolean().optional(),
+          }),
+        )
+        .max(80),
+      groups: z
+        .array(
+          z.object({
+            label: z.string().trim().min(1).max(60),
+            ids: z.array(z.string().trim().min(1).max(40)).min(1).max(20),
+          }),
+        )
+        .max(6)
+        .optional(),
+    })
+    .superRefine((diagram, ctx) => {
+      const ids = new Set(diagram.nodes.map((node) => node.id));
+      const named = [
+        ...diagram.edges.flatMap((edge) => [edge.from, edge.to]),
+        ...(diagram.groups ?? []).flatMap((group) => group.ids),
+      ];
+      for (const id of named) {
+        if (!ids.has(id)) ctx.addIssue({ code: "custom", message: `No box is called "${id}"` });
+      }
+    }),
+  z.object({
+    t: z.literal("links"),
+    title: z.string().trim().max(160).optional(),
+    items: z
+      .array(z.object({ title: z.string().trim().min(1).max(300), url: safeUrlSchema }))
+      .min(1)
+      .max(60),
+  }),
+  z.object({
+    t: z.literal("try"),
+    text: z.string().trim().min(5).max(2000),
+    answer: z.string().trim().min(1).max(2000),
   }),
   z.object({
     t: z.literal("flow"),
@@ -96,6 +231,22 @@ export const lessonBlockSchema: z.ZodType<Block> = z.discriminatedUnion("t", [
     why: z.string().trim().min(5).max(2000),
   }),
 ]) as z.ZodType<Block>;
+
+export const lessonKindSchema = z.enum(["lesson", "topic", "code", "design", "reference"]);
+
+export const contentSourceSchema = z.object({
+  title: z.string().trim().min(1).max(200),
+  author: z.string().trim().min(1).max(200),
+  url: safeUrlSchema,
+  license: z.string().trim().min(1).max(120),
+  licenseUrl: safeUrlSchema,
+  changes: z.string().trim().min(1).max(1000),
+});
+
+export const lessonCardSchema = z.object({
+  q: z.string().trim().min(3).max(400),
+  a: z.string().trim().min(1).max(1000),
+});
 
 export const courseUpsertSchema = z.object({
   id: z.string().trim().min(1).max(100).optional(),
@@ -148,6 +299,10 @@ const lessonUpsertFieldsSchema = z.object({
     .max(10),
   blocks: z.array(lessonBlockSchema).min(1).max(120),
   keep: z.array(z.string().trim().min(1).max(400)).max(12).default([]),
+  kind: lessonKindSchema.default("lesson"),
+  topics: z.array(z.string().trim().min(1).max(60)).max(12).default([]),
+  cards: z.array(lessonCardSchema).max(30).default([]),
+  source: contentSourceSchema.optional(),
   status: publishStatusSchema.default("published"),
   sortOrder: z.number().int().min(0).max(10_000).default(0),
 });
@@ -187,9 +342,6 @@ export const rubricCriterionSchema = z.object({
   id: z.string().trim().min(1).max(80),
   label: z.string().trim().min(2).max(160),
   weight: z.number().min(0.05).max(1),
-  rationale: z.string().trim().min(5).max(600),
-  evidenceRequired: z.string().trim().min(5).max(600),
-  typicalFailureModes: z.array(z.string().trim().min(2).max(300)).min(1).max(8),
   descriptors: z.object({
     1: z.string().trim().min(5).max(600),
     2: z.string().trim().min(5).max(600),
@@ -203,7 +355,6 @@ export const rubricDefinitionSchema: z.ZodType<RubricDefinition> = z
   .object({
     id: z.string().trim().min(2).max(120),
     version: z.string().trim().min(1).max(40),
-    labTitle: z.string().trim().max(200).optional(),
     passThreshold: z.number().min(0.4).max(1),
     criteria: z.array(rubricCriterionSchema).min(2).max(10),
   })
@@ -441,8 +592,6 @@ export const capstoneUpsertSchema = z.object({
         id: z.string().trim().min(2).max(120),
         order: z.number().int().min(1).max(20),
         title: z.string().trim().min(3).max(200),
-        traceStage: z.string().trim().min(2).max(120),
-        designReviewGate: z.string().trim().min(2).max(160),
         upstreamMilestoneIds: z.array(z.string().trim().min(1).max(120)).max(10),
         skillIds: z
           .array(
@@ -457,8 +606,8 @@ export const capstoneUpsertSchema = z.object({
           .max(10),
         evidenceType: z.literal("artifact"),
         deliverables: z.array(z.string().trim().min(3).max(400)).min(1).max(12),
-        traceabilityLink: z.string().trim().min(3).max(300),
         prompt: z.string().trim().min(10).max(2000),
+        lessons: z.array(z.string().trim().min(3).max(240)).max(10).default([]),
         rubric: rubricDefinitionSchema,
       }),
     )
@@ -621,18 +770,28 @@ export const courseBundleSchema = z
   });
 export type CourseBundleInput = z.infer<typeof courseBundleSchema>;
 
-export interface DynamicModuleRecord extends Module {
+export interface DynamicModuleRecord extends ModuleOutline {
   id: string;
   sortOrder: number;
 }
 
-export interface DynamicCourseRecord extends Path {
+/** A course with its lessons listed but without their text, which `getLesson` loads one at a time. */
+export interface DynamicCourseRecord extends Phase {
   id: string;
   status: PublishStatus;
   sortOrder: number;
   version: number;
   updatedAt: string;
   modules: DynamicModuleRecord[];
+}
+
+/** One lesson with its text and its place in the path. */
+export interface LessonPage {
+  path: DynamicCourseRecord;
+  module: DynamicModuleRecord;
+  lesson: Lesson;
+  prev: { path: string; lesson: LessonOutline } | null;
+  next: { path: string; lesson: LessonOutline } | null;
 }
 
 export interface DynamicLabRecord extends Lab {
@@ -643,15 +802,17 @@ export interface DynamicLabRecord extends Lab {
   version: number;
 }
 
-export interface DynamicCapstoneRecord {
-  id: string;
-  version: string;
-  title: string;
-  summary: string;
-  disclaimer: string;
+export interface DynamicCapstoneRecord extends CapstoneProject {
   status: PublishStatus;
-  changeImpactChallenge: CapstoneChangeImpact;
-  milestones: CapstoneMilestone[];
+}
+
+/** The title of a lab or a decision, for lists and for the search. */
+export interface PracticeItem {
+  id: string;
+  kind: "lab" | "decision";
+  title: string;
+  skillId: string;
+  minutes: number;
 }
 
 export interface DynamicCompetencyRecord extends CompetencyDefinition {

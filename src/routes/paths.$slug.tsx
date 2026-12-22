@@ -1,112 +1,176 @@
-import { createFileRoute, notFound } from "@tanstack/react-router";
+import { createFileRoute, notFound, redirect } from "@tanstack/react-router";
+import Link from "@/components/neet/AppLink";
+import Inline, { TextLink } from "@/components/neet/Inline";
+import SystemDrawing from "@/components/neet/SystemDrawing";
+import { useCourse } from "@/hooks/use-course";
+import { SYSTEM_STEPS } from "@/lib/neet/clinic-system";
+import { flatLessons, lessonHref, lessonKey } from "@/lib/neet/content";
+import { LABS } from "@/lib/neet/practice/labs";
+import { nextLesson } from "@/lib/neet/derive";
 import { pageHead } from "@/lib/neet/meta";
-import Breadcrumbs from "@/components/neet/Breadcrumbs";
-import RoadmapAccordion from "@/components/neet/RoadmapAccordion";
-import StartButton, { PathProgressSummary } from "@/components/neet/StartButton";
-import { DISCIPLINES, flatLessons, pathMinutes, skillById } from "@/lib/neet/content";
-import { getCourse } from "@/lib/neet/curriculum.functions";
+import { MOVED_LESSONS } from "@/lib/neet/moved-lessons";
+import { PHASE_PRACTICE } from "@/lib/neet/practice/by-phase";
+import { useProgress } from "@/lib/neet/store";
+import type { ModuleOutline, Phase } from "@/lib/neet/types";
 
-function PathPage() {
-  const { path } = Route.useLoaderData();
+function StartButton({ phase }: { phase: Phase }) {
+  const progress = useProgress();
+  const next = nextLesson([phase], progress);
+  const first = flatLessons(phase)[0];
+  const started = flatLessons(phase).some(({ lesson }) =>
+    progress.completed.includes(lessonKey(phase.slug, lesson.slug)),
+  );
+  const target = next ?? first;
+  if (!target) return null;
+  return (
+    <Link href={lessonHref(phase.slug, target.lesson.slug)} className="btn-ink">
+      {!next ? "Read again" : started ? "Go on" : "Start"}: {target.lesson.title}
+    </Link>
+  );
+}
 
-  const lessons = flatLessons(path);
-  const skillIds = Array.from(new Set(lessons.flatMap((x) => x.lesson.skillIds)));
+function LessonList({ phase, module }: { phase: Phase; module: ModuleOutline }) {
+  const { completed } = useProgress();
+  return (
+    <ol className="mt-3 divide-y divide-line border-y border-line">
+      {module.lessons.map((lesson) => {
+        const done = completed.includes(lessonKey(phase.slug, lesson.slug));
+        return (
+          <li key={lesson.slug}>
+            <Link
+              href={lessonHref(phase.slug, lesson.slug)}
+              className="group flex items-baseline gap-4 py-3.5"
+            >
+              <span
+                aria-hidden
+                className={`size-2.5 shrink-0 border ${done ? "border-accent bg-accent" : "border-muted"}`}
+              />
+              <span className="flex-1">
+                <span className="block font-bold text-white group-hover:text-accent">
+                  {lesson.title}
+                  {done && <span className="sr-only"> (done)</span>}
+                </span>
+                <span className="block">{lesson.summary}</span>
+              </span>
+              <span className="whitespace-nowrap text-muted">{lesson.minutes} min</span>
+            </Link>
+          </li>
+        );
+      })}
+    </ol>
+  );
+}
+
+function PhasePage() {
+  const phases = useCourse();
+  const { slug } = Route.useParams();
+  const number = phases.findIndex((phase) => phase.slug === slug);
+  const phase = phases[number];
+  if (!phase) return null;
+  const before = phases[number - 1];
+  const after = phases[number + 1];
+  const labs = (PHASE_PRACTICE[slug] ?? []).flatMap((id) => LABS.find((lab) => lab.id === id) ?? []);
 
   return (
-    <div className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8">
-      <Breadcrumbs items={[{ label: "Paths", href: "/paths" }, { label: path.title }]} />
-
-      <header className="mt-8 border-b border-line pb-10">
-        <p className="section-label text-accent">{DISCIPLINES[path.discipline].label}</p>
-        <h1 className="section-title mt-1 max-w-3xl text-4xl text-text sm:text-5xl">
-          {path.title}
-        </h1>
-        <p className="mt-4 max-w-2xl text-lg text-muted">{path.tagline}</p>
-        <p className="mt-5 font-mono text-xs text-muted">
-          {path.level} · {path.modules.length} modules · {lessons.length} lessons · ~
-          {Math.max(1, Math.round(pathMinutes(path) / 60))}h
-        </p>
-        <div className="mt-6 flex flex-wrap items-center gap-5">
-          <StartButton path={path} />
-          <PathProgressSummary path={path} />
-        </div>
-      </header>
-
-      <nav aria-label="On this page" className="mt-6 flex gap-6 text-sm font-medium text-muted">
-        <a href="#about-this-course" className="transition-colors hover:text-accent">
-          About
-        </a>
-        <a href="#roadmap" className="transition-colors hover:text-accent">
-          Roadmap
-        </a>
-        <a href="#artifact" className="transition-colors hover:text-accent">
-          Artifact
-        </a>
-      </nav>
-
-      <div className="mt-10 grid gap-10 lg:grid-cols-[1.5fr_1fr]">
-        <div className="space-y-14">
-          <section id="about-this-course" aria-labelledby="about-h">
-            <h2 id="about-h" className="font-display text-3xl font-bold text-text">
-              About this course
-            </h2>
-            <div className="mt-4 max-w-[68ch] space-y-4 text-base leading-relaxed text-text/90">
-              {path.about.map((t) => (
-                <p key={t}>{t}</p>
-              ))}
-            </div>
-            <h3 className="section-label mt-8">You will be able to</h3>
-            <ul className="mt-3 space-y-2 text-sm text-text/90">
-              {path.outcomes.map((o) => (
-                <li key={o} className="flex gap-3">
-                  <span aria-hidden className="text-accent">
-                    →
-                  </span>
-                  <span>{o}</span>
-                </li>
-              ))}
-            </ul>
-          </section>
-
-          <section id="roadmap" aria-labelledby="roadmap-h">
-            <h2 id="roadmap-h" className="mb-5 font-display text-3xl font-bold text-text">
-              Roadmap
-            </h2>
-            <RoadmapAccordion path={path} />
-          </section>
-        </div>
-
-        <aside className="space-y-6 lg:sticky lg:top-24 lg:self-start">
-          <section id="artifact" className="rounded-lg border border-accent/40 bg-surface-2 p-6">
-            <h2 className="section-label text-accent">Your artifact</h2>
-            <p className="mt-2 font-display text-xl font-bold text-text">{path.artifact}</p>
-            <p className="mt-2 text-sm text-muted">
-              This is the evidence that moves a skill to Proceed.
-            </p>
-          </section>
-          <section className="rounded-lg border border-line bg-surface-2 p-6">
-            <h2 className="section-label">Skills you build</h2>
-            <ul className="mt-3 space-y-2 text-sm">
-              {skillIds.map((id) => (
-                <li key={id} className="text-text">
-                  {skillById(id)?.title}
-                </li>
-              ))}
-            </ul>
-          </section>
-        </aside>
+    <div className="page">
+      <p className="text-muted">Phase {number}</p>
+      <h1 className="ruled mt-1 max-w-[56rem] text-4xl leading-tight">{phase.title}</h1>
+      <p className="mt-5 max-w-[43rem] text-xl text-white">{phase.tagline}</p>
+      <div className="mt-4 max-w-[43rem] space-y-4">
+        {phase.about.map((paragraph) => (
+          <p key={paragraph}>
+            <Inline text={paragraph} />
+          </p>
+        ))}
       </div>
+      <div className="mt-7">
+        <StartButton phase={phase} />
+      </div>
+
+      {SYSTEM_STEPS[number] && (
+        <figure className="mt-12 max-w-[62rem]">
+          <SystemDrawing phase={number} />
+          <figcaption className="mt-3 max-w-[43rem] text-muted">
+            The system after this phase. {SYSTEM_STEPS[number]}
+          </figcaption>
+        </figure>
+      )}
+
+      <section className="mt-12 max-w-[56rem]">
+        <h2 className="ruled text-[1.625rem]">Lessons</h2>
+        {phase.modules.map((module) => (
+          <div key={module.slug} className="mt-7">
+            <h3 className="text-xl">{module.title}</h3>
+            <p className="text-muted">{module.summary}</p>
+            <LessonList phase={phase} module={module} />
+          </div>
+        ))}
+      </section>
+
+      <section className="mt-12 max-w-[56rem]">
+        <h2 className="ruled text-[1.625rem]">What you can do afterwards</h2>
+        <ul className="mt-4 max-w-[43rem] list-[square] space-y-2 pl-6 marker:text-muted">
+          {phase.outcomes.map((outcome) => (
+            <li key={outcome} className="pl-1">
+              <Inline text={outcome} />
+            </li>
+          ))}
+        </ul>
+      </section>
+
+      <section className="mt-12 max-w-[56rem]">
+        <h2 className="ruled text-[1.625rem]">Something of your own</h2>
+        <p className="mt-4 max-w-[43rem]">
+          Before you go on, make this: <Inline text={phase.artifact} />.
+        </p>
+        {labs.length > 0 && (
+          <ul className="mt-4 max-w-[43rem] list-[square] space-y-2 pl-6 marker:text-muted">
+            {labs.map((lab) => (
+              <li key={lab.id} className="pl-1">
+                <TextLink href={`/labs#${lab.id}`}>{lab.title}</TextLink>{" "}
+                <span className="text-muted">Practice, {lab.minutes} min</span>
+              </li>
+            ))}
+          </ul>
+        )}
+        {phase.slug === "design-whole-systems" && (
+          <p className="mt-4 max-w-[43rem]">
+            Or take on the <TextLink href="/labs?tab=capstone">final project</TextLink>: an
+            emergency dispatch service in six steps, using everything from the phases before.
+          </p>
+        )}
+      </section>
+
+      <nav
+        aria-label="Other phases"
+        className="mt-14 flex max-w-[56rem] flex-wrap justify-between gap-x-8 gap-y-3 border-t border-line pt-5"
+      >
+        {before && (
+          <span>
+            <span className="text-muted">Phase {number - 1}: </span>
+            <TextLink href={`/paths/${before.slug}`}>{before.title}</TextLink>
+          </span>
+        )}
+        {after && (
+          <span className="ml-auto">
+            <span className="text-muted">Phase {number + 1}: </span>
+            <TextLink href={`/paths/${after.slug}`}>{after.title}</TextLink>
+          </span>
+        )}
+      </nav>
     </div>
   );
 }
 
 export const Route = createFileRoute("/paths/$slug")({
-  loader: async ({ params }) => {
-    const res = await getCourse({ data: { slug: params.slug } });
-    if (!res.course) throw notFound();
-    return { path: res.course };
+  loader: async ({ params, parentMatchPromise }) => {
+    const phase = (await parentMatchPromise).loaderData?.find((p) => p.slug === params.slug);
+    if (phase) return { title: phase.title, tagline: phase.tagline };
+    // A course of the first version of the site: go to the phase that took over its lessons.
+    const moved = Object.entries(MOVED_LESSONS).find(([key]) => key.startsWith(`${params.slug}/`));
+    if (moved) throw redirect({ href: `/paths/${moved[1].split("/")[0]}`, statusCode: 301 });
+    throw notFound();
   },
-  head: ({ loaderData }) =>
-    pageHead(loaderData?.path.title ?? "Path", loaderData?.path.tagline ?? "A learning path."),
-  component: PathPage,
+  head: ({ loaderData }) => pageHead(loaderData?.title ?? "Phase", loaderData?.tagline ?? ""),
+  component: PhasePage,
 });
