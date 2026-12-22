@@ -41,8 +41,9 @@ function Home() {
         depend on it. Then you design eight well-known systems the same way.
       </p>
       <p className="mt-4 max-w-[43rem] text-muted">
-        {lessons.length} short lessons in {phases.length} phases, about {hours} hours in all. The
-        programs need Python 3 and nothing else. You do not need an account.
+        {lessons.length} short lessons in {phases.length} phases (about {hours} hours of reading and
+        code), plus hands-on labs and a 6-step final project. The programs need Python 3 and nothing
+        else. You do not need an account.
       </p>
       <div className="mt-7">
         <StartButton phases={phases} />
