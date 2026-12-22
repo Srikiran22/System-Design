@@ -262,7 +262,6 @@ describe("Durable Account-Isolated Sync Outbox (Stage 1)", () => {
       targetRoleId: "software-systems-architect",
       capstoneChangeImpact: {
         at: "2026-11-05T12:00:00.000Z",
-        affectedStages: ["cap-m2-requirements", "cap-m4-safety-security"],
         response: "Re-partition telemetry broker across regions and cap retry storms.",
       },
       evidence: [
@@ -286,9 +285,6 @@ describe("Durable Account-Isolated Sync Outbox (Stage 1)", () => {
     expect(merged.completedAt["thinking/stocks"]).toBe("2026-11-01T10:00:00.000Z");
     expect(merged.completedAt["thinking/loops"]).toBe("2026-11-05T12:00:00.000Z");
     expect(merged.targetRoleId).toBe("software-systems-architect");
-    expect(merged.capstoneChangeImpact?.affectedStages).toEqual([
-      "cap-m2-requirements",
-      "cap-m4-safety-security",
-    ]);
+    expect(merged.capstoneChangeImpact?.response).toContain("Re-partition");
   });
 });

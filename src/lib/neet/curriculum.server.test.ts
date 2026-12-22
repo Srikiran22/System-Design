@@ -165,6 +165,9 @@ describe("dynamic database-backed curriculum engine", () => {
         skillIds: ["missing-skill"],
         blocks: [{ t: "p", text: "This should not be stored." }],
         keep: [],
+        kind: "lesson",
+        topics: [],
+        cards: [],
         status: "published",
         sortOrder: 5,
       },
@@ -191,6 +194,9 @@ describe("dynamic database-backed curriculum engine", () => {
           { t: "p", text: "Everything in this lesson is stored dynamically in SQLite/Supabase." },
         ],
         keep: ["Never hardcode course content."],
+        kind: "topic",
+        topics: ["Databases"],
+        cards: [{ q: "Where is the text?", a: "In the database." }],
         status: "published",
         sortOrder: 10,
       },
@@ -250,7 +256,12 @@ describe("dynamic database-backed curriculum engine", () => {
     expect(listCoursesDb({ includeDrafts: false, db })).toHaveLength(1);
 
     const fetchedLesson = getLessonBySlugDb("custom-systems-101", "first-lesson", { db });
-    expect(fetchedLesson?.lesson.title).toBe("First Dynamic Lesson");
+    expect(fetchedLesson?.lesson).toMatchObject({
+      title: "First Dynamic Lesson",
+      kind: "topic",
+      topics: ["Databases"],
+      cards: [{ q: "Where is the text?", a: "In the database." }],
+    });
     expect(fetchedLesson?.prev).toBeNull();
     expect(fetchedLesson?.next).toBeNull();
 

@@ -10,10 +10,24 @@ import {
   validateRoleProfileReferences,
   validateSkillReferences,
 } from "./curriculum-integrity";
-import { LABS, PATHS, SKILLS } from "./content";
+import { SKILLS } from "./content";
 import { COMPETENCIES, INCOSE_CROSSWALK, ROLE_PROFILES, type RoleProfile } from "./competencies";
-import { CAPSTONE_PROJECT, LAB_RUBRICS, SCENARIOS, type ScenarioChallenge } from "./rubrics";
-import type { Block, Discipline, Lesson } from "./types";
+import { STANDARD_RUBRIC, type ScenarioChallenge } from "./rubrics";
+import { locateLesson } from "./derive";
+import { LESSON_TEXTS } from "./lessons";
+import { PHASES } from "./outline";
+import { CAPSTONE_PROJECT } from "./practice/capstone";
+import { LABS } from "./practice/labs";
+import { SCENARIOS } from "./practice/scenarios";
+import type {
+  Block,
+  Card,
+  ContentSource,
+  Discipline,
+  LessonBody,
+  LessonKind,
+  LessonOutline,
+} from "./types";
 import {
   detectCompetencyCycles,
   type ApiResult,
@@ -27,6 +41,7 @@ import {
   type DynamicLabRecord,
   type DynamicModuleRecord,
   type LabUpsertInput,
+  type LessonPage,
   type LessonUpsertInput,
   type ModuleUpsertInput,
   type PublishStatus,
@@ -54,19 +69,34 @@ function safeParseJson<T>(raw: string | null | undefined, fallback: T): T {
   }
 }
 
+/** Changes with the built-in lessons and practice, so that a database with older ones can tell. */
+const SEED_VERSION =
+  crypto
+    .createHash("sha256")
+    .update(JSON.stringify([PHASES, LESSON_TEXTS, LABS, SCENARIOS, CAPSTONE_PROJECT]))
+    .digest()
+    .readUInt32BE(0) >>> 1;
+
 /**
- * Optional one-time starter curriculum seed for local SQLite databases.
+ * Fills a new SQLite database with the built-in curriculum, and brings the built-in lessons and
+ * practice of an older one up to date. Whatever an author wrote or edited is left alone.
  * Skipped automatically when `NEET_SKIP_DEFAULT_CURRICULUM_SEED=1` so teams can
  * start with a 100% blank database and author/import only their own courses.
  */
 export function ensureCurriculumSeeded(db: DatabaseSync = getDatabase()): void {
   if (process.env["NEET_SKIP_DEFAULT_CURRICULUM_SEED"] === "1") return;
 
-  const courseCount = (db.prepare("SELECT COUNT(*) as c FROM courses").get() as { c: number }).c;
-  const compCount = (
-    db.prepare("SELECT COUNT(*) as c FROM curriculum_competencies").get() as { c: number }
-  ).c;
-  if (courseCount > 0 || compCount > 0) return;
+  const { user_version: seeded } = db.prepare("PRAGMA user_version").get() as {
+    user_version: number;
+  };
+  if (seeded === SEED_VERSION) return;
+  const { filled, builtIn } = db
+    .prepare(
+      `SELECT EXISTS (SELECT 1 FROM courses) OR EXISTS (SELECT 1 FROM curriculum_competencies) AS filled,
+              EXISTS (SELECT 1 FROM courses WHERE created_by = 'seed') AS builtIn`,
+    )
+    .get() as { filled: number; builtIn: number };
+  if (filled && !builtIn) return;
 
   const skillBlurbs = new Map(SKILLS.map((s) => [s.id, s.blurb]));
   const skillDisciplines = new Map(SKILLS.map((s) => [s.id, s.discipline]));
@@ -76,7 +106,21 @@ export function ensureCurriculumSeeded(db: DatabaseSync = getDatabase()): void {
   try {
     db.exec("BEGIN IMMEDIATE;");
 
-    // 1. Seed starter courses -> modules -> lessons
+    // 1. Remove the older edition. Rows that nobody edited still carry the time they were seeded.
+    for (const table of ["curriculum_labs", "curriculum_scenarios", "curriculum_capstones"]) {
+      db.exec(`
+        DELETE FROM ${table}
+        WHERE updated_at IN (SELECT created_at FROM courses WHERE created_by = 'seed');
+      `);
+    }
+    db.exec(`
+      DELETE FROM courses
+      WHERE created_by = 'seed' AND updated_by = 'seed' AND NOT EXISTS (
+        SELECT 1 FROM course_lessons l WHERE l.course_id = courses.id AND l.updated_by <> 'seed'
+      );
+    `);
+
+    // 2. Seed the phases of the path with their modules and lessons
     const insertCourse = db.prepare(`
       INSERT OR IGNORE INTO courses (
         id, slug, discipline, title, tagline, level, status,
@@ -89,12 +133,13 @@ export function ensureCurriculumSeeded(db: DatabaseSync = getDatabase()): void {
     `);
     const insertLesson = db.prepare(`
       INSERT OR IGNORE INTO course_lessons (
-        id, module_id, course_id, slug, title, summary, minutes,
-        skill_ids_json, blocks_json, keep_json, status, sort_order, version, updated_by, created_at, updated_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'published', ?, 1, 'seed', ?, ?)
+        id, module_id, course_id, slug, title, summary, minutes, kind,
+        skill_ids_json, topics_json, blocks_json, keep_json, cards_json, source_json,
+        status, sort_order, version, updated_by, created_at, updated_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'published', ?, 1, 'seed', ?, ?)
     `);
 
-    PATHS.forEach((p, cIdx) => {
+    PHASES.forEach((p, cIdx) => {
       const courseId = `course-${p.slug}`;
       insertCourse.run(
         courseId,
@@ -115,6 +160,8 @@ export function ensureCurriculumSeeded(db: DatabaseSync = getDatabase()): void {
         insertModule.run(moduleId, courseId, m.slug, m.title, m.summary, (mIdx + 1) * 10, now, now);
         m.lessons.forEach((l, lIdx) => {
           const lessonId = `les-${p.slug}-${l.slug}`;
+          const body = LESSON_TEXTS[p.slug]?.[l.slug];
+          if (!body) throw new Error(`Lesson "${p.slug}/${l.slug}" has no text.`);
           insertLesson.run(
             lessonId,
             moduleId,
@@ -123,9 +170,13 @@ export function ensureCurriculumSeeded(db: DatabaseSync = getDatabase()): void {
             l.title,
             l.summary,
             l.minutes,
+            l.kind,
             JSON.stringify(l.skillIds),
-            JSON.stringify(l.blocks),
-            JSON.stringify(l.keep),
+            JSON.stringify(l.topics),
+            JSON.stringify(body.blocks),
+            JSON.stringify(body.keep),
+            JSON.stringify(body.cards),
+            body.source ? JSON.stringify(body.source) : null,
             (lIdx + 1) * 10,
             now,
             now,
@@ -134,7 +185,7 @@ export function ensureCurriculumSeeded(db: DatabaseSync = getDatabase()): void {
       });
     });
 
-    // 2. Seed starter competencies + INCOSE crosswalk
+    // 3. Seed starter competencies + INCOSE crosswalk
     const insertComp = db.prepare(`
       INSERT OR IGNORE INTO curriculum_competencies (
         id, code, domain, title, blurb, definition, bloom_target,
@@ -166,7 +217,7 @@ export function ensureCurriculumSeeded(db: DatabaseSync = getDatabase()): void {
       );
     });
 
-    // 3. Seed starter labs + domain rubrics
+    // 4. Seed the labs with their rubrics
     const insertLab = db.prepare(`
       INSERT OR IGNORE INTO curriculum_labs (
         id, discipline, skill_id, title, brief, minutes, steps_json,
@@ -174,7 +225,6 @@ export function ensureCurriculumSeeded(db: DatabaseSync = getDatabase()): void {
       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'published', ?, 1, ?)
     `);
     LABS.forEach((lab, idx) => {
-      const rubric = LAB_RUBRICS[lab.id] ?? LAB_RUBRICS["default"]!;
       const discipline = skillDisciplines.get(lab.skillId) ?? "design";
       insertLab.run(
         lab.id,
@@ -187,13 +237,13 @@ export function ensureCurriculumSeeded(db: DatabaseSync = getDatabase()): void {
         lab.twist,
         lab.artifact,
         lab.evidenceType,
-        JSON.stringify(rubric),
+        JSON.stringify(lab.rubric),
         (idx + 1) * 10,
         now,
       );
     });
 
-    // 4. Seed starter scenarios
+    // 5. Seed the decisions
     const insertScenario = db.prepare(`
       INSERT OR IGNORE INTO curriculum_scenarios (
         id, skill_id, title, domain_context, situation, constraints_json,
@@ -216,7 +266,7 @@ export function ensureCurriculumSeeded(db: DatabaseSync = getDatabase()): void {
       );
     });
 
-    // 5. Seed starter capstone
+    // 6. Seed the final project
     db.prepare(
       `
       INSERT OR IGNORE INTO curriculum_capstones (
@@ -234,7 +284,7 @@ export function ensureCurriculumSeeded(db: DatabaseSync = getDatabase()): void {
       now,
     );
 
-    // 6. Seed starter role profiles
+    // 7. Seed starter role profiles
     const insertRole = db.prepare(`
       INSERT OR IGNORE INTO curriculum_role_profiles (
         id, title, status, disclaimer, summary, required_levels_json, sort_order, updated_at
@@ -253,6 +303,7 @@ export function ensureCurriculumSeeded(db: DatabaseSync = getDatabase()): void {
       );
     });
 
+    db.exec(`PRAGMA user_version = ${SEED_VERSION};`);
     db.exec("COMMIT;");
   } catch (err) {
     try {
@@ -297,12 +348,30 @@ type LessonRow = {
   title: string;
   summary: string;
   minutes: number;
+  kind: LessonKind;
   skill_ids_json: string;
-  blocks_json: string;
-  keep_json: string;
+  topics_json: string;
   status: PublishStatus;
   sort_order: number;
 };
+
+type LessonBodyRow = {
+  slug: string;
+  blocks_json: string;
+  keep_json: string;
+  cards_json: string;
+  source_json: string | null;
+};
+
+function toLessonBody(row: LessonBodyRow): LessonBody {
+  const source = safeParseJson<ContentSource | null>(row.source_json, null);
+  return {
+    blocks: safeParseJson<Block[]>(row.blocks_json, []),
+    keep: safeParseJson<string[]>(row.keep_json, []),
+    cards: safeParseJson<Card[]>(row.cards_json, []),
+    ...(source ? { source } : {}),
+  };
+}
 
 function hydrateCourses(
   db: DatabaseSync,
@@ -318,16 +387,16 @@ function hydrateCourses(
   const lessonRows = (includeDrafts
     ? db
         .prepare(
-          "SELECT id, module_id, course_id, slug, title, summary, minutes, skill_ids_json, blocks_json, keep_json, status, sort_order FROM course_lessons ORDER BY sort_order ASC, created_at ASC",
+          "SELECT id, module_id, course_id, slug, title, summary, minutes, kind, skill_ids_json, topics_json, status, sort_order FROM course_lessons ORDER BY sort_order ASC, created_at ASC",
         )
         .all()
     : db
         .prepare(
-          "SELECT id, module_id, course_id, slug, title, summary, minutes, skill_ids_json, blocks_json, keep_json, status, sort_order FROM course_lessons WHERE status = 'published' ORDER BY sort_order ASC, created_at ASC",
+          "SELECT id, module_id, course_id, slug, title, summary, minutes, kind, skill_ids_json, topics_json, status, sort_order FROM course_lessons WHERE status = 'published' ORDER BY sort_order ASC, created_at ASC",
         )
         .all()) as unknown as LessonRow[];
 
-  const lessonsByModule = new Map<string, Lesson[]>();
+  const lessonsByModule = new Map<string, LessonOutline[]>();
   for (const lr of lessonRows) {
     const arr = lessonsByModule.get(lr.module_id) ?? [];
     arr.push({
@@ -336,8 +405,8 @@ function hydrateCourses(
       minutes: lr.minutes,
       summary: lr.summary,
       skillIds: safeParseJson<string[]>(lr.skill_ids_json, []),
-      keep: safeParseJson<string[]>(lr.keep_json, []),
-      blocks: safeParseJson<Block[]>(lr.blocks_json, []),
+      kind: lr.kind,
+      topics: safeParseJson<string[]>(lr.topics_json, []),
     });
     lessonsByModule.set(lr.module_id, arr);
   }
@@ -437,31 +506,16 @@ export function getLessonBySlugDb(
   courseSlug: string,
   lessonSlug: string,
   opts?: { includeDrafts?: boolean; db?: DatabaseSync },
-): {
-  path: DynamicCourseRecord;
-  module: DynamicModuleRecord;
-  lesson: Lesson;
-  prev: { path: string; lesson: Lesson } | null;
-  next: { path: string; lesson: Lesson } | null;
-} | null {
-  const course = getCourseBySlugDb(courseSlug, opts);
-  if (!course) return null;
-  const flat: Array<{ module: DynamicModuleRecord; lesson: Lesson }> = [];
-  for (const mod of course.modules) {
-    for (const les of mod.lessons) {
-      flat.push({ module: mod, lesson: les });
-    }
-  }
-  const idx = flat.findIndex((item) => item.lesson.slug === lessonSlug);
-  if (idx === -1) return null;
-  const current = flat[idx]!;
-  return {
-    path: course,
-    module: current.module,
-    lesson: current.lesson,
-    prev: idx > 0 ? { path: course.slug, lesson: flat[idx - 1]!.lesson } : null,
-    next: idx < flat.length - 1 ? { path: course.slug, lesson: flat[idx + 1]!.lesson } : null,
-  };
+): LessonPage | null {
+  const db = opts?.db ?? getDatabase();
+  const place = locateLesson(listCoursesDb({ ...opts, db }), courseSlug, lessonSlug);
+  if (!place) return null;
+  const row = db
+    .prepare(
+      "SELECT slug, blocks_json, keep_json, cards_json, source_json FROM course_lessons WHERE course_id = ? AND slug = ?",
+    )
+    .get(place.path.id, lessonSlug) as unknown as LessonBodyRow;
+  return { ...place, lesson: { ...place.lesson, ...toLessonBody(row) } };
 }
 
 export function upsertCourseDb(
@@ -704,8 +758,9 @@ export function upsertLessonDb(
       db.prepare(
         `
         UPDATE course_lessons
-        SET module_id = ?, slug = ?, title = ?, summary = ?, minutes = ?,
-            skill_ids_json = ?, blocks_json = ?, keep_json = ?, status = ?,
+        SET module_id = ?, slug = ?, title = ?, summary = ?, minutes = ?, kind = ?,
+            skill_ids_json = ?, topics_json = ?, blocks_json = ?, keep_json = ?, cards_json = ?,
+            source_json = ?, status = ?,
             sort_order = ?, version = version + 1, updated_by = ?, updated_at = ?
         WHERE id = ?
       `,
@@ -715,9 +770,13 @@ export function upsertLessonDb(
         input.title,
         input.summary,
         input.minutes,
+        input.kind,
         JSON.stringify(input.skillIds),
+        JSON.stringify(input.topics),
         JSON.stringify(input.blocks),
         JSON.stringify(input.keep),
+        JSON.stringify(input.cards),
+        input.source ? JSON.stringify(input.source) : null,
         input.status,
         input.sortOrder,
         actorUserId,
@@ -728,9 +787,10 @@ export function upsertLessonDb(
       db.prepare(
         `
         INSERT INTO course_lessons (
-          id, module_id, course_id, slug, title, summary, minutes,
-          skill_ids_json, blocks_json, keep_json, status, sort_order, version, updated_by, created_at, updated_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?)
+          id, module_id, course_id, slug, title, summary, minutes, kind,
+          skill_ids_json, topics_json, blocks_json, keep_json, cards_json, source_json,
+          status, sort_order, version, updated_by, created_at, updated_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?)
       `,
       ).run(
         id,
@@ -740,9 +800,13 @@ export function upsertLessonDb(
         input.title,
         input.summary,
         input.minutes,
+        input.kind,
         JSON.stringify(input.skillIds),
+        JSON.stringify(input.topics),
         JSON.stringify(input.blocks),
         JSON.stringify(input.keep),
+        JSON.stringify(input.cards),
+        input.source ? JSON.stringify(input.source) : null,
         input.status,
         input.sortOrder,
         actorUserId,
@@ -1007,7 +1071,7 @@ export function listLabsDb(opts?: {
     evidenceType: String(r["evidence_type"]) as DynamicLabRecord["evidenceType"],
     rubric: safeParseJson<DynamicLabRecord["rubric"]>(
       String(r["rubric_json"]),
-      LAB_RUBRICS["default"]!,
+      STANDARD_RUBRIC,
     ),
     status: String(r["status"]) as PublishStatus,
     sortOrder: Number(r["sort_order"] ?? 100),
@@ -1522,9 +1586,10 @@ export function importCourseBundleDb(
         db.prepare(
           `
           INSERT INTO course_lessons (
-            id, module_id, course_id, slug, title, summary, minutes,
-            skill_ids_json, blocks_json, keep_json, status, sort_order, version, updated_by, created_at, updated_at
-          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?)
+            id, module_id, course_id, slug, title, summary, minutes, kind,
+            skill_ids_json, topics_json, blocks_json, keep_json, cards_json, source_json,
+            status, sort_order, version, updated_by, created_at, updated_at
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?)
         `,
         ).run(
           lessonId,
@@ -1534,9 +1599,13 @@ export function importCourseBundleDb(
           les.title,
           les.summary,
           les.minutes,
+          les.kind,
           JSON.stringify(les.skillIds),
+          JSON.stringify(les.topics),
           JSON.stringify(les.blocks),
           JSON.stringify(les.keep),
+          JSON.stringify(les.cards),
+          les.source ? JSON.stringify(les.source) : null,
           les.status,
           les.sortOrder || (lIdx + 1) * 10,
           actorUserId,
@@ -1635,6 +1704,16 @@ export function exportCourseBundleDb(
   const course = getCourseBySlugDb(courseSlug, { includeDrafts: true, db });
   if (!course) return fail(`Course "${courseSlug}" not found.`, "not_found");
 
+  const bodies = new Map(
+    (
+      db
+        .prepare(
+          "SELECT slug, blocks_json, keep_json, cards_json, source_json FROM course_lessons WHERE course_id = ?",
+        )
+        .all(course.id) as unknown as LessonBodyRow[]
+    ).map((row) => [row.slug, toLessonBody(row)]),
+  );
+
   const skillIds = new Set<string>();
   for (const mod of course.modules) {
     for (const les of mod.lessons) {
@@ -1671,13 +1750,8 @@ export function exportCourseBundleDb(
       summary: m.summary,
       sortOrder: m.sortOrder,
       lessons: m.lessons.map((l, idx) => ({
-        slug: l.slug,
-        title: l.title,
-        summary: l.summary,
-        minutes: l.minutes,
-        skillIds: l.skillIds,
-        blocks: l.blocks,
-        keep: l.keep,
+        ...l,
+        ...bodies.get(l.slug)!,
         status: "published" as const,
         sortOrder: (idx + 1) * 10,
       })),

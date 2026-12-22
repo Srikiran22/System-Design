@@ -12,7 +12,6 @@ import {
   type ProgressSignal,
 } from "@/lib/neet/store";
 import { disciplineOf, isoDay } from "@/lib/neet/progress-math";
-import { LABS } from "@/lib/neet/content";
 import type { Evidence } from "@/lib/neet/types";
 import {
   MAX_SYNC_RETRIES,
@@ -296,7 +295,11 @@ export default function ProgressSync() {
         Object.entries(s.labs).forEach(([id, v]) => {
           backfillEvents.push(
             toEventRow(
-              { kind: "lab", ref: id, skillId: LABS.find((l) => l.id === id)?.skillId },
+              {
+                kind: "lab",
+                ref: id,
+                skillId: s.evidence.find((e) => e.ref === id)?.skillId,
+              },
               isoDay(new Date(v.at)),
             ),
           );

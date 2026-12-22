@@ -37,12 +37,19 @@ import {
   type DynamicCourseRecord,
   type DynamicCurriculumOverview,
   type DynamicLabRecord,
+  type PracticeItem,
   type DynamicModuleRecord,
+  type LessonPage,
 } from "./curriculum-schemas";
-import { LABS, PATHS, SKILLS } from "./content";
+import { SKILLS } from "./content";
 import { COMPETENCIES, INCOSE_CROSSWALK, ROLE_PROFILES, type RoleProfile } from "./competencies";
-import { CAPSTONE_PROJECT, LAB_RUBRICS, SCENARIOS, type ScenarioChallenge } from "./rubrics";
-import type { Block, Discipline, Lesson } from "./types";
+import { CAPSTONE_PROJECT } from "./practice/capstone";
+import { LABS } from "./practice/labs";
+import { SCENARIOS } from "./practice/scenarios";
+import { STANDARD_RUBRIC, type ScenarioChallenge } from "./rubrics";
+import { locateLesson } from "./derive";
+import { PHASES } from "./outline";
+import type { Block, Card, ContentSource, Discipline, LessonBody, LessonOutline } from "./types";
 import {
   CANONICAL_COMPETENCY_IDS,
   findCompetencyReferences,
@@ -170,10 +177,9 @@ async function ensureCanonicalCompetencyRows(
 }
 
 /** Seed fallback converters (ONLY used if Supabase cloud curriculum tables are not yet provisioned). */
-function seedFallbackCourses(discipline?: Discipline): DynamicCourseRecord[] {
+function seedFallbackCourses(): DynamicCourseRecord[] {
   if (process.env["NEET_SKIP_DEFAULT_CURRICULUM_SEED"] === "1") return [];
-  const filtered = discipline ? PATHS.filter((p) => p.discipline === discipline) : PATHS;
-  return filtered.map((p, idx) => ({
+  return PHASES.map((p, idx) => ({
     ...p,
     id: `course-${p.slug}`,
     status: "published",
@@ -209,7 +215,6 @@ function seedFallbackLabs(): DynamicLabRecord[] {
   return LABS.map((lab, idx) => ({
     ...lab,
     discipline: discMap.get(lab.skillId) ?? "design",
-    rubric: LAB_RUBRICS[lab.id] ?? LAB_RUBRICS["default"]!,
     status: "published",
     sortOrder: (idx + 1) * 10,
     version: 1,
@@ -280,43 +285,36 @@ async function recordAudit(
   }
 }
 
+/**
+ * Every course with its lessons listed. The built-in path stands in when the cloud tables are
+ * missing, lack a column or are still empty, so that visitors always find something to learn.
+ */
 async function fetchSupabaseCourses(
   client: SupabaseClient<Database>,
-  opts: { includeDrafts: boolean; discipline?: Discipline; slug?: string },
+  includeDrafts: boolean,
 ): Promise<{ courses: DynamicCourseRecord[]; source: CurriculumDataSource }> {
+  const fallback = { courses: seedFallbackCourses(), source: "seed_fallback" as const };
   try {
-    let q = supaTable(client, "courses").select(
+    let courseQuery = supaTable(client, "courses").select(
       "id, slug, discipline, title, tagline, level, status, about_json, outcomes_json, artifact, sort_order, version, updated_at",
     );
-    if (!opts.includeDrafts) q = q.eq("status", "published");
-    if (opts.discipline) q = q.eq("discipline", opts.discipline);
-    if (opts.slug) q = q.eq("slug", opts.slug);
-    const cRes = await q.order("sort_order", { ascending: true });
-    if (cRes.error || !Array.isArray(cRes.data)) {
-      const fb = seedFallbackCourses(opts.discipline);
-      return {
-        courses: opts.slug ? fb.filter((c) => c.slug === opts.slug) : fb,
-        source: "seed_fallback",
-      };
+    let lessonQuery = supaTable(client, "course_lessons").select(
+      "module_id, slug, title, summary, minutes, kind, skill_ids_json, topics_json, sort_order",
+    );
+    if (!includeDrafts) {
+      courseQuery = courseQuery.eq("status", "published");
+      lessonQuery = lessonQuery.eq("status", "published");
     }
-
-    const [mRes, lRes] = await Promise.all([
+    const [cRes, mRes, lRes] = await Promise.all([
+      courseQuery.order("sort_order", { ascending: true }),
       supaTable(client, "course_modules")
         .select("id, course_id, slug, title, summary, sort_order")
         .order("sort_order", { ascending: true }),
-      (opts.includeDrafts
-        ? supaTable(client, "course_lessons").select(
-            "id, module_id, course_id, slug, title, summary, minutes, skill_ids_json, blocks_json, keep_json, status, sort_order",
-          )
-        : supaTable(client, "course_lessons")
-            .select(
-              "id, module_id, course_id, slug, title, summary, minutes, skill_ids_json, blocks_json, keep_json, status, sort_order",
-            )
-            .eq("status", "published")
-      ).order("sort_order", { ascending: true }),
+      lessonQuery.order("sort_order", { ascending: true }),
     ]);
+    if (cRes.error || mRes.error || lRes.error || !cRes.data?.length) return fallback;
 
-    const lessonsByMod = new Map<string, Lesson[]>();
+    const lessonsByMod = new Map<string, LessonOutline[]>();
     for (const lr of lRes.data ?? []) {
       const modId = String(lr["module_id"]);
       const arr = lessonsByMod.get(modId) ?? [];
@@ -326,8 +324,8 @@ async function fetchSupabaseCourses(
         summary: String(lr["summary"]),
         minutes: Number(lr["minutes"] ?? 10),
         skillIds: (lr["skill_ids_json"] as string[]) ?? [],
-        keep: (lr["keep_json"] as string[]) ?? [],
-        blocks: (lr["blocks_json"] as Block[]) ?? [],
+        kind: String(lr["kind"]) as LessonOutline["kind"],
+        topics: (lr["topics_json"] as string[]) ?? [],
       });
       lessonsByMod.set(modId, arr);
     }
@@ -365,12 +363,33 @@ async function fetchSupabaseCourses(
     }));
     return { courses, source: "database" };
   } catch {
-    const fb = seedFallbackCourses(opts.discipline);
-    return {
-      courses: opts.slug ? fb.filter((c) => c.slug === opts.slug) : fb,
-      source: "seed_fallback",
-    };
+    return fallback;
   }
+}
+
+/** The text of a course's lessons by slug, or of one lesson only. */
+async function fetchSupabaseLessonBodies(
+  client: SupabaseClient<Database>,
+  courseId: string,
+  lessonSlug?: string,
+): Promise<Map<string, LessonBody>> {
+  let query = supaTable(client, "course_lessons")
+    .select("slug, blocks_json, keep_json, cards_json, source_json")
+    .eq("course_id", courseId);
+  if (lessonSlug) query = query.eq("slug", lessonSlug);
+  const res = await query;
+  if (res.error) throw new Error(`Cannot load lesson text: ${res.error.message}`);
+  return new Map(
+    (res.data ?? []).map((r) => [
+      String(r["slug"]),
+      {
+        blocks: (r["blocks_json"] as Block[]) ?? [],
+        keep: (r["keep_json"] as string[]) ?? [],
+        cards: (r["cards_json"] as Card[]) ?? [],
+        ...(r["source_json"] ? { source: r["source_json"] as ContentSource } : {}),
+      },
+    ]),
+  );
 }
 
 /* ============================================================================
@@ -403,42 +422,13 @@ export const listCourses = createServerFn({ method: "GET" })
         }
         const principal = allowDrafts ? await tryVerifyRequestPrincipal(getRequest()) : null;
         const client = principal?.supabase ?? createPublicSupabaseClient();
-        return fetchSupabaseCourses(client, {
-          includeDrafts: allowDrafts,
-          ...(data?.discipline ? { discipline: data.discipline } : {}),
-        });
-      }),
-  );
-
-export const getCourse = createServerFn({ method: "GET" })
-  .validator((input: unknown) =>
-    z
-      .object({
-        slug: z.string().trim().min(1).max(120),
-        includeDrafts: z.boolean().optional(),
-      })
-      .parse(input),
-  )
-  .handler(
-    async ({
-      data,
-    }): Promise<{ course: DynamicCourseRecord | null; source: CurriculumDataSource }> =>
-      measureOperation("curriculum.getCourse", async () => {
-        const allowDrafts = await canReadDrafts(data.includeDrafts);
-        if (!isSupabaseServerConfigured()) {
-          const cdb = await import("./curriculum-db.server");
-          return {
-            course: cdb.getCourseBySlugDb(data.slug, { includeDrafts: allowDrafts }),
-            source: "database",
-          };
-        }
-        const principal = allowDrafts ? await tryVerifyRequestPrincipal(getRequest()) : null;
-        const client = principal?.supabase ?? createPublicSupabaseClient();
-        const res = await fetchSupabaseCourses(client, {
-          includeDrafts: allowDrafts,
-          slug: data.slug,
-        });
-        return { course: res.courses[0] ?? null, source: res.source };
+        const { courses, source } = await fetchSupabaseCourses(client, allowDrafts);
+        return {
+          courses: data?.discipline
+            ? courses.filter((course) => course.discipline === data.discipline)
+            : courses,
+          source,
+        };
       }),
   );
 
@@ -452,57 +442,31 @@ export const getLesson = createServerFn({ method: "GET" })
       })
       .parse(input),
   )
-  .handler(
-    async ({
-      data,
-    }): Promise<{
-      data: {
-        path: DynamicCourseRecord;
-        module: DynamicModuleRecord;
-        lesson: Lesson;
-        prev: { path: string; lesson: Lesson } | null;
-        next: { path: string; lesson: Lesson } | null;
-      } | null;
-      source: CurriculumDataSource;
-    }> =>
-      measureOperation("curriculum.getLesson", async () => {
-        const allowDrafts = await canReadDrafts(data.includeDrafts);
-        if (!isSupabaseServerConfigured()) {
-          const cdb = await import("./curriculum-db.server");
-          return {
-            data: cdb.getLessonBySlugDb(data.courseSlug, data.lessonSlug, {
-              includeDrafts: allowDrafts,
-            }),
-            source: "database",
-          };
-        }
-        const principal = allowDrafts ? await tryVerifyRequestPrincipal(getRequest()) : null;
-        const client = principal?.supabase ?? createPublicSupabaseClient();
-        const res = await fetchSupabaseCourses(client, {
-          includeDrafts: allowDrafts,
-          slug: data.courseSlug,
-        });
-        const course = res.courses[0];
-        if (!course) return { data: null, source: res.source };
-        const flat: Array<{ module: DynamicModuleRecord; lesson: Lesson }> = [];
-        for (const mod of course.modules) {
-          for (const les of mod.lessons) flat.push({ module: mod, lesson: les });
-        }
-        const idx = flat.findIndex((x) => x.lesson.slug === data.lessonSlug);
-        if (idx === -1) return { data: null, source: res.source };
-        const curr = flat[idx]!;
+  .handler(async ({ data }): Promise<{ data: LessonPage | null; source: CurriculumDataSource }> =>
+    measureOperation("curriculum.getLesson", async () => {
+      const allowDrafts = await canReadDrafts(data.includeDrafts);
+      if (!isSupabaseServerConfigured()) {
+        const cdb = await import("./curriculum-db.server");
         return {
-          data: {
-            path: course,
-            module: curr.module,
-            lesson: curr.lesson,
-            prev: idx > 0 ? { path: course.slug, lesson: flat[idx - 1]!.lesson } : null,
-            next:
-              idx < flat.length - 1 ? { path: course.slug, lesson: flat[idx + 1]!.lesson } : null,
-          },
-          source: res.source,
+          data: cdb.getLessonBySlugDb(data.courseSlug, data.lessonSlug, {
+            includeDrafts: allowDrafts,
+          }),
+          source: "database",
         };
-      }),
+      }
+      const principal = allowDrafts ? await tryVerifyRequestPrincipal(getRequest()) : null;
+      const client = principal?.supabase ?? createPublicSupabaseClient();
+      const { courses, source } = await fetchSupabaseCourses(client, allowDrafts);
+      const place = locateLesson(courses, data.courseSlug, data.lessonSlug);
+      if (!place) return { data: null, source };
+      const body =
+        source === "seed_fallback"
+          ? (await import("./lessons")).LESSON_TEXTS[data.courseSlug]?.[data.lessonSlug]
+          : (await fetchSupabaseLessonBodies(client, place.path.id, data.lessonSlug)).get(
+              data.lessonSlug,
+            );
+      return { data: body ? { ...place, lesson: { ...place.lesson, ...body } } : null, source };
+    }),
   );
 
 export const listCompetencies = createServerFn({ method: "GET" }).handler(
@@ -570,7 +534,7 @@ export const listLabs = createServerFn({ method: "GET" })
         );
         if (!allowDrafts) q = q.eq("status", "published");
         const res = await q.order("sort_order", { ascending: true });
-        if (res.error || !Array.isArray(res.data)) {
+        if (res.error || !res.data?.length) {
           return { labs: seedFallbackLabs(), source: "seed_fallback" };
         }
         return {
@@ -586,7 +550,7 @@ export const listLabs = createServerFn({ method: "GET" })
             twist: String(r["twist"]),
             artifact: String(r["artifact"]),
             evidenceType: String(r["evidence_type"]) as DynamicLabRecord["evidenceType"],
-            rubric: (r["rubric_json"] as DynamicLabRecord["rubric"]) ?? LAB_RUBRICS["default"]!,
+            rubric: (r["rubric_json"] as DynamicLabRecord["rubric"]) ?? STANDARD_RUBRIC,
             status: String(r["status"]) as DynamicLabRecord["status"],
             sortOrder: Number(r["sort_order"] ?? 100),
             version: Number(r["version"] ?? 1),
@@ -619,7 +583,7 @@ export const listScenarios = createServerFn({ method: "GET" })
           );
           if (!allowDrafts) q = q.eq("status", "published");
           const res = await q.order("sort_order", { ascending: true });
-          if (res.error || !Array.isArray(res.data)) {
+          if (res.error || !res.data?.length) {
             return {
               scenarios: process.env["NEET_SKIP_DEFAULT_CURRICULUM_SEED"] === "1" ? [] : SCENARIOS,
               source: "seed_fallback",
@@ -698,6 +662,32 @@ export const getActiveCapstone = createServerFn({ method: "GET" }).handler(
         };
       }
     }),
+);
+
+/** The titles of all labs and decisions. Their pages load the rest. */
+export const listPractice = createServerFn({ method: "GET" }).handler(
+  async (): Promise<PracticeItem[]> => {
+    const [{ labs }, { scenarios }] = await Promise.all([
+      listLabs({ data: {} }),
+      listScenarios({ data: {} }),
+    ]);
+    return [
+      ...labs.map(({ id, title, skillId, minutes }) => ({
+        id,
+        kind: "lab" as const,
+        title,
+        skillId,
+        minutes,
+      })),
+      ...scenarios.map(({ id, title, skillId }) => ({
+        id,
+        kind: "decision" as const,
+        title,
+        skillId,
+        minutes: 10,
+      })),
+    ];
+  },
 );
 
 export const listRoleProfiles = createServerFn({ method: "GET" }).handler(
@@ -829,11 +819,8 @@ export const upsertCourse = createServerFn({ method: "POST" })
           "internal_error",
         );
       }
-      const fetched = await fetchSupabaseCourses(context.supabase, {
-        includeDrafts: true,
-        slug: data.slug,
-      });
-      const course = fetched.courses[0];
+      const { courses } = await fetchSupabaseCourses(context.supabase, true);
+      const course = courses.find((c) => c.slug === data.slug);
       await recordAudit(context, {
         action: "course.upsert",
         resourceType: "course",
@@ -1083,9 +1070,13 @@ export const upsertLesson = createServerFn({ method: "POST" })
           title: data.title,
           summary: data.summary,
           minutes: data.minutes,
+          kind: data.kind,
           skill_ids_json: data.skillIds,
+          topics_json: data.topics,
           blocks_json: data.blocks,
           keep_json: data.keep,
+          cards_json: data.cards,
+          source_json: data.source ?? null,
           status: data.status,
           sort_order: data.sortOrder,
           updated_by: context.userId,
@@ -1688,9 +1679,13 @@ export const importCourseBundle = createServerFn({ method: "POST" })
               title: les.title,
               summary: les.summary,
               minutes: les.minutes,
+              kind: les.kind,
               skill_ids_json: les.skillIds,
+              topics_json: les.topics,
               blocks_json: les.blocks,
               keep_json: les.keep,
+              cards_json: les.cards,
+              source_json: les.source ?? null,
               status: les.status,
               sort_order: les.sortOrder || (lIdx + 1) * 10,
               updated_by: context.userId,
@@ -1781,12 +1776,13 @@ export const exportCourseBundle = createServerFn({ method: "GET" })
         const cdb = await import("./curriculum-db.server");
         return cdb.exportCourseBundleDb(data.courseSlug);
       }
-      const res = await fetchSupabaseCourses(context.supabase, {
-        includeDrafts: true,
-        slug: data.courseSlug,
-      });
-      const course = res.courses[0];
+      const { courses, source } = await fetchSupabaseCourses(context.supabase, true);
+      const course = courses.find((c) => c.slug === data.courseSlug);
       if (!course) return fail(`Course "${data.courseSlug}" not found.`, "not_found");
+      const bodies =
+        source === "seed_fallback"
+          ? new Map(Object.entries((await import("./lessons")).LESSON_TEXTS[course.slug] ?? {}))
+          : await fetchSupabaseLessonBodies(context.supabase, course.id);
       return ok({
         schemaVersion: "1.0" as const,
         course: {
@@ -1809,13 +1805,8 @@ export const exportCourseBundle = createServerFn({ method: "GET" })
           summary: m.summary,
           sortOrder: m.sortOrder,
           lessons: m.lessons.map((l, idx) => ({
-            slug: l.slug,
-            title: l.title,
-            summary: l.summary,
-            minutes: l.minutes,
-            skillIds: l.skillIds,
-            blocks: l.blocks,
-            keep: l.keep,
+            ...l,
+            ...bodies.get(l.slug)!,
             status: "published" as const,
             sortOrder: (idx + 1) * 10,
           })),

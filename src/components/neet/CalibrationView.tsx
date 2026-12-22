@@ -1,6 +1,6 @@
 import Link from "@/components/neet/AppLink";
 import { calibration } from "@/lib/neet/scale";
-import { actions, useHydrated, useProgress } from "@/lib/neet/store";
+import { useHydrated, useProgress } from "@/lib/neet/store";
 
 export default function CalibrationView() {
   const hydrated = useHydrated();
@@ -20,13 +20,6 @@ export default function CalibrationView() {
           <Link href="/paths" className="btn-ink ">
             Start a lesson
           </Link>
-          <button
-            type="button"
-            onClick={actions.loadDemo}
-            className="rounded-md border border-line px-5 py-2.5 hover:border-accent-dim"
-          >
-            Load sample data
-          </button>
         </div>
       </div>
     );

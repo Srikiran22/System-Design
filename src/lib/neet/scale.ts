@@ -1,4 +1,5 @@
-import { LABS, PATHS, SKILLS, allLessons, lessonHref, lessonKey } from "./content";
+import { SKILLS, allLessons, lessonHref, lessonKey } from "./content";
+import { LABS } from "./practice/labs";
 import { COMPETENCIES, inferCompetenciesFromText, roleProfileById } from "./competencies";
 import type {
   Discipline,
@@ -391,11 +392,11 @@ export function nextBestStep(
       };
   }
 
-  const first = PATHS[0];
+  const first = allLessons()[0]!;
   return {
     kind: "lesson",
-    title: first!.modules[0]!.lessons[0]!.title,
-    href: lessonHref(first!.slug, first!.modules[0]!.lessons[0]!.slug),
+    title: first.lesson.title,
+    href: lessonHref(first.path.slug, first.lesson.slug),
     reason: "Start at the beginning.",
   };
 }

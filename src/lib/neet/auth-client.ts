@@ -41,6 +41,9 @@ export function isLocalDevClientMode(): boolean {
   return Boolean(import.meta.env.DEV || import.meta.env.MODE === "test");
 }
 
+/** Whether people can have an account here. Without one, progress stays in the browser. */
+export const accountsAvailable = () => isSupabaseClientConfigured() || isLocalDevClientMode();
+
 function toSession(payload: LocalAuthSessionPayload | null): Session | null {
   if (!payload) return null;
   const user: User = {

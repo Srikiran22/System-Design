@@ -74,12 +74,7 @@ function SourceReferenceCard({ s }: { s: EnrichedSource }) {
         <p className="mt-2 text-[10px] text-muted">As of {s.freshness_as_of}</p>
       </div>
       <div className="mt-4 flex items-center justify-between border-t border-line/60 pt-3 text-xs">
-        <Link
-          href={`/sources#${s.source_id}`}
-          className="font-medium text-accent hover:underline flex items-center gap-1"
-        >
-          Source register <span>→</span>
-        </Link>
+        <span className="font-mono text-xs text-muted">{s.source_id}</span>
         {s.url && s.url_valid && (
           <a
             href={s.url}

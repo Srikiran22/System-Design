@@ -62,12 +62,63 @@ export interface SkillProgress {
   gate?: string | undefined;
 }
 
+export type ListItem = string | { text: string; items: ListItem[] };
+
+export type DiagramKind = "client" | "network" | "service" | "cache" | "queue" | "store";
+
+export interface DiagramNode {
+  id: string;
+  label: string;
+  kind: DiagramKind;
+  /** Column and row on the grid, counted from 0. Halves are fine. */
+  at: [number, number];
+  /** Drawn as a stack: several machines doing the same job. */
+  many?: boolean;
+}
+
+export interface DiagramEdge {
+  from: string;
+  to: string;
+  label?: string;
+  /** For copying between databases and for things that happen later. */
+  dashed?: boolean;
+}
+
 export type Block =
   | { t: "h2"; text: string }
   | { t: "p"; text: string }
-  | { t: "ul"; items: string[] }
+  | { t: "ul"; items: ListItem[]; ordered?: boolean }
   | { t: "callout"; title: string; text: string; tone?: "note" | "warn" }
-  | { t: "code"; text: string; label?: string }
+  /** With `file`, the text is a whole program saved under that name for the `run` blocks below it. */
+  | { t: "code"; text: string; label?: string; file?: string }
+  /** Edit a program saved earlier in the lesson. `from` appears exactly once in it. */
+  | { t: "change"; file: string; from: string; to: string }
+  /**
+   * A command and what it prints, checked by `lessons.test.ts`. A line holding only "…" stands for
+   * lines left out, and `varies` marks output such as timings that differs between computers.
+   */
+  | { t: "run"; cmd: string; out: string; server?: string; varies?: boolean }
+  | {
+      t: "plot";
+      title: string;
+      xLabel: string;
+      yLabel: string;
+      x: string[];
+      lines: { name: string; values: number[] }[];
+      mark?: { value: number; label: string };
+      alt: string;
+    }
+  | { t: "table"; head: string[]; rows: string[][]; caption?: string }
+  | {
+      t: "diagram";
+      title: string;
+      alt: string;
+      nodes: DiagramNode[];
+      edges: DiagramEdge[];
+      groups?: { label: string; ids: string[] }[];
+    }
+  | { t: "links"; title?: string; items: { title: string; url: string }[] }
+  | { t: "try"; text: string; answer: string }
   | { t: "flow"; steps: string[]; caption?: string; loop?: boolean }
   | {
       t: "pause";
@@ -79,24 +130,56 @@ export type Block =
       why: string;
     };
 
-export interface Lesson {
+/** What sort of page a lesson is, so lists can tell a worked design from a first lesson. */
+export type LessonKind = "lesson" | "topic" | "code" | "design" | "reference";
+
+/** Credit for material adapted from someone else's work. */
+export interface ContentSource {
+  title: string;
+  author: string;
+  url: string;
+  license: string;
+  licenseUrl: string;
+  /** What we changed, which the licence asks us to say. */
+  changes: string;
+}
+
+export interface Card {
+  q: string;
+  a: string;
+}
+
+/** What the sidebar, home page and phase pages need to know about a lesson. */
+export interface LessonOutline {
   slug: string;
   title: string;
   minutes: number;
   summary: string;
   skillIds: string[];
+  kind: LessonKind;
+  /** Labels for the topic index and search. */
+  topics: string[];
+}
+
+/** The text of a lesson, loaded only when someone opens it. */
+export interface LessonBody {
   keep: string[];
+  cards: Card[];
+  source?: ContentSource;
   blocks: Block[];
 }
 
-export interface Module {
+export interface Lesson extends LessonOutline, LessonBody {}
+
+export interface ModuleOutline {
   slug: string;
   title: string;
   summary: string;
-  lessons: Lesson[];
+  lessons: LessonOutline[];
 }
 
-export interface Path {
+/** A course in reading order, without the text of its lessons. */
+export interface Phase {
   slug: string;
   title: string;
   discipline: Discipline;
@@ -105,7 +188,7 @@ export interface Path {
   about: string[];
   outcomes: string[];
   artifact: string;
-  modules: Module[];
+  modules: ModuleOutline[];
 }
 
 export interface Lab {
@@ -120,22 +203,11 @@ export interface Lab {
   artifact: string;
 }
 
-export interface DecisionRecord {
-  selectedDecision: string;
-  rejectedAlternatives: string;
-  assumptions: string;
-  residualRisks: string;
-}
-
 export interface ArtifactAttempt {
   attemptNumber: number;
   at: string;
   note: string;
   artifactUrl?: string;
-  twistResponse?: string;
-  feedbackResponse?: string;
-  linkedPriorArtifactIds?: string[];
-  decisionRecord?: DecisionRecord;
   rubricId: string;
   rubricVersion: string;
   rubricScores: Record<string, number>;
@@ -145,20 +217,4 @@ export interface ArtifactAttempt {
   verificationTier: VerificationTier;
   evaluatorRole: EvaluatorRole;
   reviewState: ReviewState;
-}
-
-export interface LearningRepo {
-  listPaths(): Promise<Path[]>;
-  getPath(slug: string): Promise<Path | null>;
-  getLesson(
-    pathSlug: string,
-    lessonSlug: string,
-  ): Promise<{
-    path: Path;
-    module: Module;
-    lesson: Lesson;
-    prev: { path: string; lesson: Lesson } | null;
-    next: { path: string; lesson: Lesson } | null;
-  } | null>;
-  listLabs(): Promise<Lab[]>;
 }

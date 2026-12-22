@@ -11,14 +11,10 @@ import {
   roleProfileById,
   validateCompetencyGraph,
 } from "./competencies";
-import { LABS } from "./content";
-import {
-  CAPSTONE_PROJECT,
-  LAB_RUBRICS,
-  SCENARIOS,
-  evaluateRubric,
-  getRubricForLab,
-} from "./rubrics";
+import { CAPSTONE_PROJECT } from "./practice/capstone";
+import { LABS } from "./practice/labs";
+import { SCENARIOS } from "./practice/scenarios";
+import { STANDARD_RUBRIC, evaluateRubric } from "./rubrics";
 import { computeAll, computeSkill, nextBestStep, recommendLearningPath } from "./scale";
 import type { Evidence } from "./types";
 
@@ -46,7 +42,7 @@ describe("Competency Architecture, 10 Lab Rubrics, INCOSE Crosswalk & Honest Tie
       for (const sid of m.skillIds) {
         expect(competencyById(sid)).toBeDefined();
       }
-      expect(m.designReviewGate.length).toBeGreaterThan(0);
+      expect(m.deliverables.length).toBeGreaterThan(0);
     }
     expect(CAPSTONE_PROJECT.changeImpactChallenge.id).toBeTruthy();
     expect(CAPSTONE_PROJECT.changeImpactChallenge.affectedMilestones.length).toBeGreaterThan(0);
@@ -54,13 +50,13 @@ describe("Competency Architecture, 10 Lab Rubrics, INCOSE Crosswalk & Honest Tie
   });
 
   it("provides 10 distinct domain-specific lab rubrics with normalized weights summing to 1.0", () => {
-    expect(LABS.length).toBe(10);
-    const defaultId = LAB_RUBRICS["default"]!.id;
+    expect(LABS.length).toBeGreaterThanOrEqual(10);
+    const defaultId = STANDARD_RUBRIC.id;
     const seenRubricIds = new Set<string>();
     const seenCriterionSignatures = new Set<string>();
 
     for (const lab of LABS) {
-      const rubric = getRubricForLab(lab.id);
+      const rubric = lab.rubric;
       expect(rubric.id).not.toBe(defaultId);
       expect(seenRubricIds.has(rubric.id)).toBe(false);
       seenRubricIds.add(rubric.id);
@@ -73,15 +69,14 @@ describe("Competency Architecture, 10 Lab Rubrics, INCOSE Crosswalk & Honest Tie
       seenCriterionSignatures.add(sig);
 
       for (const c of rubric.criteria) {
-        expect(c.rationale.length).toBeGreaterThan(10);
-        expect(c.evidenceRequired.length).toBeGreaterThan(10);
-        expect(c.typicalFailureModes.length).toBeGreaterThan(0);
+        expect(c.label.length).toBeGreaterThan(2);
+        expect(c.revisionHint.length).toBeGreaterThan(10);
       }
     }
   });
 
   it("evaluates domain-specific rubrics deterministically and produces revision hints for weak criteria", () => {
-    const rubric = getRubricForLab("lab-mcda-trade-study");
+    const rubric = LABS.find((l) => l.id === "lab-mcda-trade-study")!.rubric;
 
     const strong = evaluateRubric(rubric, {
       alternatives_criteria: 4,
@@ -100,7 +95,7 @@ describe("Competency Architecture, 10 Lab Rubrics, INCOSE Crosswalk & Honest Tie
     });
     expect(weak.passedThreshold).toBe(false);
     expect(weak.feedbackSummary.length).toBeGreaterThanOrEqual(2);
-    expect(weak.feedbackSummary.some((f) => f.includes("Swing Weights"))).toBe(true);
+    expect(weak.feedbackSummary.some((f) => f.includes("The scores"))).toBe(true);
   });
 
   it("enforces honest verification tiers: self-scored rubrics stay self-assessed while peer/reviewer reviews unlock higher tiers", () => {

@@ -521,6 +521,10 @@ export function initTablesSync(db: DatabaseSync): void {
       skill_ids_json TEXT NOT NULL,
       blocks_json TEXT NOT NULL,
       keep_json TEXT NOT NULL DEFAULT '[]',
+      kind TEXT NOT NULL DEFAULT 'lesson',
+      topics_json TEXT NOT NULL DEFAULT '[]',
+      cards_json TEXT NOT NULL DEFAULT '[]',
+      source_json TEXT,
       status TEXT NOT NULL DEFAULT 'published',
       sort_order INTEGER NOT NULL DEFAULT 0,
       version INTEGER NOT NULL DEFAULT 1,
@@ -670,20 +674,20 @@ export function initTablesSync(db: DatabaseSync): void {
   `);
 
   // Safe idempotent column additions for pre-existing local SQLite database files
-  try {
-    db.exec("ALTER TABLE learner_state_snapshots ADD COLUMN version INTEGER NOT NULL DEFAULT 1;");
-  } catch {
-    /* column already exists */
-  }
-  try {
-    db.exec("ALTER TABLE learner_evidence ADD COLUMN reviewer_id TEXT;");
-  } catch {
-    /* column already exists */
-  }
-  try {
-    db.exec("ALTER TABLE learner_evidence ADD COLUMN reviewed_at TEXT;");
-  } catch {
-    /* column already exists */
+  for (const column of [
+    "learner_state_snapshots ADD COLUMN version INTEGER NOT NULL DEFAULT 1",
+    "learner_evidence ADD COLUMN reviewer_id TEXT",
+    "learner_evidence ADD COLUMN reviewed_at TEXT",
+    "course_lessons ADD COLUMN kind TEXT NOT NULL DEFAULT 'lesson'",
+    "course_lessons ADD COLUMN topics_json TEXT NOT NULL DEFAULT '[]'",
+    "course_lessons ADD COLUMN cards_json TEXT NOT NULL DEFAULT '[]'",
+    "course_lessons ADD COLUMN source_json TEXT",
+  ]) {
+    try {
+      db.exec(`ALTER TABLE ${column};`);
+    } catch {
+      /* column already exists */
+    }
   }
 }
 

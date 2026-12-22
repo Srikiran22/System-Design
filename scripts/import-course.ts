@@ -208,9 +208,10 @@ function importBundleAtomic(db: DatabaseSync, bundle: CourseBundleInput, actor: 
         db.prepare(
           `
           INSERT INTO course_lessons (
-            id, module_id, course_id, slug, title, summary, minutes,
-            skill_ids_json, blocks_json, keep_json, status, sort_order, version, updated_by, created_at, updated_at
-          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?)
+            id, module_id, course_id, slug, title, summary, minutes, kind,
+            skill_ids_json, topics_json, blocks_json, keep_json, cards_json, source_json,
+            status, sort_order, version, updated_by, created_at, updated_at
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?)
         `,
         ).run(
           lessonId,
@@ -220,9 +221,13 @@ function importBundleAtomic(db: DatabaseSync, bundle: CourseBundleInput, actor: 
           les.title,
           les.summary,
           les.minutes,
+          les.kind,
           JSON.stringify(les.skillIds),
+          JSON.stringify(les.topics),
           JSON.stringify(les.blocks),
           JSON.stringify(les.keep),
+          JSON.stringify(les.cards),
+          les.source ? JSON.stringify(les.source) : null,
           les.status,
           les.sortOrder || (lIdx + 1) * 10,
           actor,
@@ -358,6 +363,12 @@ function exportBundle(db: DatabaseSync, slug: string): CourseBundleInput {
           skillIds: safeJson<string[]>(l["skill_ids_json"], []),
           blocks: safeJson(l["blocks_json"], []),
           keep: safeJson<string[]>(l["keep_json"], []),
+          kind: String(
+            l["kind"],
+          ) as CourseBundleInput["modules"][number]["lessons"][number]["kind"],
+          topics: safeJson<string[]>(l["topics_json"], []),
+          cards: safeJson(l["cards_json"], []),
+          ...(l["source_json"] ? { source: safeJson(l["source_json"], undefined) } : {}),
           status: String(l["status"]) as "draft" | "published" | "archived",
           sortOrder: Number(l["sort_order"] ?? 0),
         })),
