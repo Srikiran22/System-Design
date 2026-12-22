@@ -1,5 +1,5 @@
 import type { LessonBody } from "../types";
-import { h2, links, ol, p, pause, primer, ul, yourTurn } from "./blocks";
+import { h2, links, ol, p, pause, primer, table, ul, yourTurn } from "./blocks";
 
 const lessons: Record<string, LessonBody> = {
   "more-questions-to-try": {
@@ -400,6 +400,55 @@ const lessons: Record<string, LessonBody> = {
         answer: 1,
         why: "They may write a hundred times as much as you and never need a join. If your work looks different, the same change can make things slower and take away promises you rely on.",
       }),
+    ],
+  },
+  "classic-books": {
+    keep: [
+      "Read one chapter at a time and apply it to a system you actually understand.",
+      "Theory, visual frameworks, trade-offs, and operations reinforce each other.",
+    ],
+    cards: [
+      {
+        q: "Which book goes deepest on replication, partitioning, and consistency?",
+        a: "Designing Data-Intensive Applications by Martin Kleppmann.",
+      },
+      {
+        q: "Which book is free to read online and focuses on running reliable production systems?",
+        a: "Site Reliability Engineering (Google Engineering).",
+      },
+    ],
+    blocks: [
+      p(
+        "Once you have worked through the phases and built a few small projects, four books cover the rest of the field from four different angles.",
+      ),
+      table(
+        ["Book", "Author(s)", "Best for"],
+        [
+          [
+            "Designing Data-Intensive Applications",
+            "Martin Kleppmann",
+            "Databases, replication, partitioning, consistency, and distributed systems theory.",
+          ],
+          [
+            "System Design Interview (Vol. 1 & 2)",
+            "Alex Xu & Sahn Lam",
+            "Visual, step-by-step frameworks for common design problems.",
+          ],
+          [
+            "Fundamentals of Software Architecture",
+            "Mark Richards & Neal Ford",
+            "Architecture styles, trade-off analysis, and architectural characteristics.",
+          ],
+          [
+            "Site Reliability Engineering",
+            "Google Engineering",
+            "Operating, monitoring, and scaling reliable production systems (free online).",
+          ],
+        ],
+      ),
+      p(
+        "You do not need to read them cover to cover. Pick the one that matches the problem you are facing this week, try its ideas in code, and come back to the others later.",
+      ),
     ],
   },
 };

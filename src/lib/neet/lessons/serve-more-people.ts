@@ -1536,6 +1536,73 @@ average: 6.3 ms`,
       }),
     ],
   },
+  "rate-limiting": {
+    keep: [
+      "A token bucket allows short bursts while capping the long-term average rate.",
+      "Return 429 Too Many Requests with a retry hint instead of letting the server fall over.",
+    ],
+    cards: [
+      {
+        q: "How does a token bucket handle a sudden burst of requests?",
+        a: "As long as tokens have accumulated up to capacity, the burst passes immediately. Once empty, requests are blocked until new tokens refill.",
+      },
+      {
+        q: "Why is rate limiting safer at the edge or load balancer than inside the database?",
+        a: "Blocking excess traffic early keeps CPU, memory, and database connections free for legitimate callers.",
+      },
+    ],
+    blocks: [
+      p(
+        "Without a limit, one buggy script or sudden traffic spike can exhaust every worker and take down your service for everyone. A **token bucket** keeps a small reserve of tokens that refills at a steady rate: each request takes one token, and when the bucket is empty, extra requests are turned away.",
+      ),
+      program(
+        "token_bucket.py",
+        `class TokenBucket:
+    def __init__(self, capacity, refill_per_sec):
+        self.capacity = capacity
+        self.tokens = capacity
+        self.refill_per_sec = refill_per_sec
+        self.last = 0.0
+
+    def allow(self, now):
+        elapsed = now - self.last
+        self.tokens = min(self.capacity, self.tokens + elapsed * self.refill_per_sec)
+        self.last = now
+        if self.tokens >= 1:
+            self.tokens -= 1
+            return True
+        return False
+
+bucket = TokenBucket(capacity=3, refill_per_sec=1)
+for t in [0.0, 0.1, 0.2, 0.3, 1.3, 1.4]:
+    print(f"t={t:.1f}s -> {'allow' if bucket.allow(t) else 'block'}")`,
+      ),
+      run(
+        "python token_bucket.py",
+        `t=0.0s -> allow
+t=0.1s -> allow
+t=0.2s -> allow
+t=0.3s -> block
+t=1.3s -> allow
+t=1.4s -> block`,
+      ),
+      p(
+        "The first three requests pass immediately because the bucket started full. The fourth at `0.3s` is blocked. One second later, a single token has refilled, so `1.3s` passes and `1.4s` is blocked again.",
+      ),
+      pause({
+        id: "rate-limit-1",
+        skillId: "sd-scale",
+        q: "A token bucket has capacity 3 and refills 1 token per second. After it is emptied, 4 seconds pass with no traffic. How many requests can pass immediately?",
+        options: [
+          "4 requests",
+          "3 requests",
+          "1 request",
+        ],
+        answer: 1,
+        why: "The bucket never holds more than its capacity, so extra refill time is capped at 3 tokens.",
+      }),
+    ],
+  },
 };
 
 export default lessons;
