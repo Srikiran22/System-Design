@@ -26,20 +26,16 @@ The curriculum is organized into three disciplines: **Systems Thinking**, **Syst
 
 ## Site map
 
-The main navigation exposes Courses, Library, Exercises, Projects, and Progress. Research transparency and methodology pages are available through the footer and contextual links.
+The sidebar lists the 11 phases in reading order (0–10, 72 lessons total), plus Practice and Library. Progress, method, careers, and status pages are available from the footer and contextual links.
 
 | Area | Route | Purpose | Access |
 | --- | --- | --- | --- |
-| Home | `/` | Start here, resume learning, and see the four learning activities | Public |
-| Course catalogue | `/paths` | Browse courses by discipline | Public |
-| Course detail | `/paths/:slug` | Review outcomes, roadmap, skills, and target artifact | Public |
-| Lesson | `/learn/:path/:lesson` | Read lesson material, complete checks, and record learning progress | Sign-in required |
-| Design exercises | `/exercises` | Browse searchable, competency-mapped practice prompts | Public |
-| Projects | `/labs` | Work through labs, engineering scenarios, and the capstone | Public overview; guest progress is local and signed-in progress syncs to the account |
+| Home | `/` | Overview of the guided path and resume button | Public |
+| Phase detail | `/paths/:slug` | Outcomes, evolving system diagram, lesson list, and phase practice | Public |
+| Lesson | `/learn/:path/:lesson` | Full lesson with runnable Python examples, diagrams, checks, and flashcards | Public |
+| Practice | `/labs` | Hands-on labs, trade-off decisions, and the 6-step final project (`?tab=capstone`) | Public; guest progress is local and signed-in progress syncs |
 | Knowledge library | `/library` | Search and browse the research-backed article collection | Public |
 | Article | `/library/:slug` | Read a volume, its explicit citations, and separately labelled related reading | Public |
-| Source register | `/sources` | Inspect source authority, provenance, freshness, and limitations | Public |
-| Research coverage | `/coverage` | Review domain coverage, extraction audit status, and known gaps | Public |
 | Method | `/method` | Understand the Proceed Scale and its evidence model | Public |
 | Careers | `/careers` | Explore engineering roles, competency mappings, and portfolio evidence | Public |
 | Learner dashboard | `/me` | Review personal progress and evidence | Sign-in required |
@@ -47,7 +43,7 @@ The main navigation exposes Courses, Library, Exercises, Projects, and Progress.
 | Authentication | `/auth`, `/reset-password` | Sign in, create an account, and reset credentials | Public |
 | Service status | `/health` | View service and knowledge-pack status; signed-in users can view their own diagnostics | Public + authenticated diagnostics |
 
-Lessons and personal learner pages are protected by the authenticated route group. Course discovery, the article library, exercises, project overviews, and research-transparency pages can be explored without signing in.
+All 11 phases, 72 lessons, practice labs, and library volumes are open without an account. Only personal learner pages (`/me` and `/me/calibration`) require sign-in.
 
 ## How learning content is structured
 
@@ -103,7 +99,7 @@ Before reusing third-party material, check its stated license and limitations. F
 - **Identity and learner records:** Supabase Auth verifies production identity; owner-scoped PostgreSQL policies protect account data. `account.functions.ts` handles profiles, goals, progress events, learner evidence, snapshots, and dossier reads/writes.
 - **Offline and cross-device progress:** `store.ts` keeps account-namespaced browser state. `sync-outbox.ts` persists pending events/evidence locally; `ProgressSync.tsx` sends them to the server and removes only the keys the server confirms. Browser storage is a cache/outbox, not the production source of truth.
 - **Local development and tests:** `node:sqlite` uses `.data/system_design.sqlite` by default (WAL mode); the server-only `SQLITE_DB_PATH` variable can override it. Local development authentication is disabled in production and whenever Supabase is configured.
-- **Managed schema:** Lovable manages `drizzle/` and `supabase/migrations/`. Follow `AGENTS.md`; request schema changes through the managed workflow instead of editing those files directly.
+- **Database schema:** Do not edit `drizzle/` or `supabase/migrations/` directly; follow `AGENTS.md`. During production builds, `vite.config.ts` copies `content/pack/` into the server bundle so `/library` and `/careers` work on serverless hosts like Vercel.
 
 See [Architecture](./docs/ARCHITECTURE.md), [Database & Data Flow](./docs/DATABASE_AND_DATA_FLOW.md), [Competency & Assessment](./docs/COMPETENCY_AND_ASSESSMENT.md), [Content Governance](./docs/CONTENT_GOVERNANCE.md), and [the ADR log](./docs/ADR.md) for detailed contracts.
 
