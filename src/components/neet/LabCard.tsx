@@ -45,10 +45,7 @@ export default function LabCard({
   };
 
   return (
-    <article
-      id={lab.id}
-      className="scroll-mt-20 border border-line bg-surface-1 px-5 py-6 sm:px-7"
-    >
+    <article id={lab.id} className="scroll-mt-20 border border-line bg-surface-1 px-5 py-6 sm:px-7">
       <p className="flex flex-wrap items-baseline gap-x-3 gap-y-1 text-sm text-muted">
         <span className="text-accent">{TYPE_LABEL[lab.evidenceType]}</span>
         {comp && <span className="font-mono text-xs">{comp.code}</span>}
@@ -107,7 +104,9 @@ export default function LabCard({
                 className="mt-1 w-full border border-line bg-code px-3 py-2 text-text placeholder:text-muted focus:border-accent focus:outline-none"
               />
               {!urlValid && (
-                <p className="mt-1 text-sm text-warn">Enter an http(s):// address or leave blank.</p>
+                <p className="mt-1 text-sm text-warn">
+                  Enter an http(s):// address or leave blank.
+                </p>
               )}
             </div>
 

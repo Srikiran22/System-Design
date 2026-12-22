@@ -241,8 +241,7 @@ export const LABS: (Lab & { rubric: RubricDefinition })[] = [
     ],
     twist:
       "Asha moves from one slot to another: give up the old one, take the new one. The program is killed between the two steps. Which slot does she hold?",
-    artifact:
-      "A link to both scripts, and what they printed with the rule and without it.",
+    artifact: "A link to both scripts, and what they printed with the rule and without it.",
     rubric: rubric("rubric-double-booking-v1", 0.65, [
       {
         id: "rule",

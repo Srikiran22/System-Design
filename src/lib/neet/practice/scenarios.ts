@@ -57,8 +57,7 @@ export const SCENARIOS: ScenarioChallenge[] = [
     options: [
       {
         id: "opt-vague",
-        label:
-          "“The service shall be as fast, reliable and secure as the best in its field.”",
+        label: "“The service shall be as fast, reliable and secure as the best in its field.”",
         tradeoff: "Everybody can sign it, because it says nothing",
         score: 0,
         feedback:
@@ -186,13 +185,11 @@ export const SCENARIOS: ScenarioChallenge[] = [
         label: "Buy a better radar that fails less often",
         tradeoff: "It costs money and replaces only one part",
         score: 0,
-        feedback:
-          "The radar did not fail. The best one in the world would have been just as late.",
+        feedback: "The radar did not fail. The best one in the world would have been just as late.",
       },
       {
         id: "opt-stpa-constraints",
-        label:
-          "Let radar messages go first, and slow the car down when the last one is too old",
+        label: "Let radar messages go first, and slow the car down when the last one is too old",
         tradeoff: "Sometimes the car slows down for no visible reason",
         score: 1,
         feedback:

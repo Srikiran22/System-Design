@@ -1069,10 +1069,7 @@ export function listLabsDb(opts?: {
     twist: String(r["twist"]),
     artifact: String(r["artifact"]),
     evidenceType: String(r["evidence_type"]) as DynamicLabRecord["evidenceType"],
-    rubric: safeParseJson<DynamicLabRecord["rubric"]>(
-      String(r["rubric_json"]),
-      STANDARD_RUBRIC,
-    ),
+    rubric: safeParseJson<DynamicLabRecord["rubric"]>(String(r["rubric_json"]), STANDARD_RUBRIC),
     status: String(r["status"]) as PublishStatus,
     sortOrder: Number(r["sort_order"] ?? 100),
     version: Number(r["version"] ?? 1),
