@@ -69,7 +69,9 @@ function PhasePage() {
   if (!phase) return null;
   const before = phases[number - 1];
   const after = phases[number + 1];
-  const labs = (PHASE_PRACTICE[slug] ?? []).flatMap((id) => LABS.find((lab) => lab.id === id) ?? []);
+  const labs = (PHASE_PRACTICE[slug] ?? []).flatMap(
+    (id) => LABS.find((lab) => lab.id === id) ?? [],
+  );
 
   return (
     <div className="page">

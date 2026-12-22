@@ -41,7 +41,9 @@ function ScenarioCard({ scenario }: { scenario: ScenarioChallenge }) {
   const [note, setNote] = useState<string>(saved?.invalidationNote ?? "");
   const [editing, setEditing] = useState(false);
 
-  const picked = scenario.options.find((o) => o.id === (saved && !editing ? saved.optionId : choice));
+  const picked = scenario.options.find(
+    (o) => o.id === (saved && !editing ? saved.optionId : choice),
+  );
   const showForm = !saved || editing;
 
   return (
@@ -51,9 +53,7 @@ function ScenarioCard({ scenario }: { scenario: ScenarioChallenge }) {
     >
       <p className="text-sm text-muted">
         <span className="text-accent">Decision</span> · {scenario.domainContext}
-        {saved && (
-          <span className="ml-3 text-ok">Answered: {Math.round(saved.score * 100)}%</span>
-        )}
+        {saved && <span className="ml-3 text-ok">Answered: {Math.round(saved.score * 100)}%</span>}
       </p>
       <h3 className="mt-2 text-2xl">{scenario.title}</h3>
       <p className="mt-2 max-w-[43rem]">{scenario.situation}</p>

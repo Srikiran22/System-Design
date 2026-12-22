@@ -242,6 +242,7 @@ function getContentPackDir(): string {
     path.join(process.cwd(), "content", "pack"),
     path.resolve(currentDir, "..", "..", "..", "content", "pack"),
     path.resolve(currentDir, "..", "..", "content", "pack"),
+    path.resolve(currentDir, "..", "content", "pack"),
   ];
   for (const c of candidates) {
     if (fs.existsSync(c)) return c;

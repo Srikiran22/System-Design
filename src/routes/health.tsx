@@ -121,7 +121,6 @@ function SystemHealthPage() {
             <Field label="Blocked / Unreachable">{s.inaccessible}</Field>
             <Field label="Unaudited Register Entries">{s.unverifiedRegistry}</Field>
           </dl>
-
         </div>
 
         <div className="rounded-3xl bg-surface p-6">
