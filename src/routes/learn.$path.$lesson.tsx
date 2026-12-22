@@ -35,12 +35,18 @@ function LessonPage() {
         </Link>
       </p>
       <h1 className="ruled mt-1 max-w-[56rem] text-4xl leading-tight">{lesson.title}</h1>
-      <p className="mt-2 flex flex-wrap gap-x-5 text-muted">
+      <p className="mt-2 flex flex-wrap gap-x-2 text-muted">
         <span>
           Lesson {place} of {inPhase.length}
         </span>
+        <span aria-hidden>·</span>
         <span>{lesson.minutes} minutes</span>
-        {kind && <span>{kind}</span>}
+        {kind && (
+          <>
+            <span aria-hidden>·</span>
+            <span>{kind}</span>
+          </>
+        )}
         {lesson.topics
           .filter((topic) => topic !== kind)
           .map((topic) => (
