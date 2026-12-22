@@ -59,6 +59,7 @@ function Lessons({ phase, current }: { phase: Phase; current: string | undefined
 
 const MORE = [
   { href: "/labs", label: "Practice" },
+  { href: "/simulator", label: "Simulator" },
   { href: "/library", label: "Library" },
 ];
 

@@ -467,6 +467,59 @@ and another ['booked', 'booked', 'booked']`,
       }),
     ],
   },
+  "fencing-and-exactly-once": {
+    keep: [
+      "A lease alone cannot stop a paused old leader from sending a late write.",
+      "Fencing tokens let the storage layer reject stale leaders unconditionally.",
+    ],
+    cards: [
+      {
+        q: "What problem do fencing tokens solve?",
+        a: "They prevent a slow or paused old leader from corrupting data after a new leader has already taken over.",
+      },
+      {
+        q: "Why does TCP not guarantee exactly-once application processing?",
+        a: "TCP orders bytes on one connection. If a reply is lost after the server commits, a client retry can run the operation again.",
+      },
+    ],
+    blocks: [
+      p(
+        "Imagine leader A pauses for ten seconds while garbage-collecting. The cluster assumes A is dead and elects leader B with token `2`. When A wakes up, it still believes it is in charge and sends a write with token `1`. Without a check at the storage layer, A overwrites B's newer data.",
+      ),
+      program(
+        "fencing.py",
+        `highest_token = 0
+def write_with_token(token, value):
+    global highest_token
+    if token < highest_token:
+        return f"rejected stale token {token}"
+    highest_token = token
+    return f"accepted token {token}: {value}"
+print(write_with_token(2, "new-leader"))
+print(write_with_token(1, "old-leader"))`,
+      ),
+      run(
+        "python fencing.py",
+        `accepted token 2: new-leader
+rejected stale token 1`,
+      ),
+      p(
+        "Notice the rule is enforced by the receiver (the database or file store), not trusted solely to the sender.",
+      ),
+      pause({
+        id: "fencing-1",
+        skillId: "sd-consensus",
+        q: "Storage has already accepted a write with fencing token 5. A delayed request arrives from an old leader carrying token 4. What should storage do?",
+        options: [
+          "Accept it if the old leader still remembers holding a lock",
+          "Reject it because 4 is less than 5",
+          "Average the two values together",
+        ],
+        answer: 1,
+        why: "Monotonically increasing fencing tokens let storage safely reject any write from a superseded leader.",
+      }),
+    ],
+  },
 };
 
 export default lessons;

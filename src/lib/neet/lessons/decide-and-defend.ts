@@ -326,6 +326,57 @@ microservices    : 24.0 ms, 94.1% succeed`,
       }),
     ],
   },
+  "cost-trade-offs": {
+    keep: [
+      "Always count engineer time alongside server bills when comparing managed and self-hosted options.",
+      "A technically ideal design can still be wrong if it costs more than the problem is worth.",
+    ],
+    cards: [
+      {
+        q: "What cost do teams most often forget when self-hosting a database?",
+        a: "On-call hours, upgrades, backups, and recovery drills — which frequently exceed the raw server bill.",
+      },
+    ],
+    blocks: [
+      p(
+        "A self-hosted cluster often looks cheaper on a pricing page than a managed service. The comparison changes quickly once you include the hours your team spends patching, monitoring, and fixing outages.",
+      ),
+      program(
+        "cost.py",
+        `requests_per_month = 10_000_000
+managed_fixed = 120
+managed_per_million = 4
+self_host_servers = 3
+server_cost = 60
+on_call_hours = 6
+engineer_rate = 50
+managed_total = managed_fixed + (requests_per_month / 1_000_000) * managed_per_million
+self_total = self_host_servers * server_cost + on_call_hours * engineer_rate
+print(f"managed total   : \${managed_total:.0f}/mo")
+print(f"self-host total : \${self_total:.0f}/mo")`,
+      ),
+      run(
+        "python cost.py",
+        `managed total   : $160/mo
+self-host total : $480/mo`,
+      ),
+      p(
+        "Raw servers are $180/mo, only $20 above the managed bill. Six hours of engineering time flip the real total to three times as expensive.",
+      ),
+      pause({
+        id: "cost-1",
+        skillId: "sd-trade-studies",
+        q: "When does self-hosting a database usually start to beat a managed service?",
+        options: [
+          "When you have 1,000 requests a month and a two-person team",
+          "At high scale where raw infrastructure savings clearly exceed the dedicated operations cost",
+          "Always, because open-source software has zero cost",
+        ],
+        answer: 1,
+        why: "Open-source software still costs time to run. Self-hosting pays off when scale is large enough to justify that operational work.",
+      }),
+    ],
+  },
 };
 
 export default lessons;
