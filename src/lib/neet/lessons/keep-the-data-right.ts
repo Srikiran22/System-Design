@@ -979,6 +979,62 @@ drift: 0`,
       }),
     ],
   },
+  "database-internals": {
+    keep: [
+      "A write-ahead log turns random crashes into a simple replay.",
+      "B-trees optimise reads in place; LSM-trees batch writes sequentially and compact later.",
+    ],
+    cards: [
+      {
+        q: "Why do databases write to a write-ahead log before updating table pages?",
+        a: "Appending to a log is sequential and atomic. If the power fails mid-update, the database replays the log on restart to recover.",
+      },
+      {
+        q: "When is an LSM-tree preferred over a B-tree?",
+        a: "When the workload is very write-heavy, because sequential appends avoid random disk seeks.",
+      },
+    ],
+    blocks: [
+      p(
+        "Under the hood, databases solve two hard problems: finding a row fast on disk, and not losing committed data when power disappears. **B-trees** keep sorted pages for fast reads. **LSM-trees** append writes sequentially and merge them in the background. Both rely on a **write-ahead log (WAL)** for crash recovery.",
+      ),
+      program(
+        "wal.py",
+        `wal = []
+def append_wal(op):
+    wal.append(op)
+def replay():
+    state = {}
+    for key, val in wal:
+        state[key] = val
+    return state
+append_wal(("slot-10", "Asha"))
+append_wal(("slot-10", "Ravi"))
+print("wal entries:", len(wal))
+print("recovered:", replay())`,
+      ),
+      run(
+        "python wal.py",
+        `wal entries: 2
+recovered: {'slot-10': 'Ravi'}`,
+      ),
+      p(
+        "Even if memory is wiped completely, replaying the log from the beginning rebuilds the exact committed state.",
+      ),
+      pause({
+        id: "db-internals-1",
+        skillId: "sd-data",
+        q: "A write-heavy logging service ingests 200,000 events per second and rarely updates old rows. Which storage layout fits best?",
+        options: [
+          "An LSM-tree that turns writes into sequential appends",
+          "Rewriting a single sorted JSON file on every event",
+          "No write-ahead log, keeping everything only in RAM",
+        ],
+        answer: 0,
+        why: "LSM-trees batch sequential writes cheaply, which makes them much faster than random in-place updates for write-heavy workloads.",
+      }),
+    ],
+  },
 };
 
 export default lessons;
