@@ -1,19 +1,5 @@
 import type { LessonBody } from "../types";
-import {
-  diagram,
-  h2,
-  links,
-  note,
-  p,
-  pause,
-  primer,
-  program,
-  run,
-  sample,
-  table,
-  ul,
-  yourTurn,
-} from "./blocks";
+import { box, diagram, h2, lines, links, note, p, pause, primer, program, run, sample, table, ul, yourTurn } from "./blocks";
 
 const lessons: Record<string, LessonBody> = {
   "in-a-row-and-side-by-side": {
@@ -707,6 +693,18 @@ either is enough:  1 - (1 - A) × (1 - B)      1 - 0.001 × 0.001        =  99.9
       p(
         "When something breaks in production, guessing is slow. **Observability** gives you three signals that work together: **metrics** (counts and timings over time), **logs** (structured lines for individual events), and **traces** (one ID carried across every hop of a request).",
       ),
+      diagram({
+        title: "Three signals from one service",
+        alt: "An API server emits metrics, logs, and traces. Metrics drive alerts when error rates cross a threshold.",
+        nodes: [
+          box("api", "API server", "service", [0, 1], "many"),
+          box("metrics", "Metrics", "store", [1, 0]),
+          box("logs", "Logs", "store", [1, 1]),
+          box("traces", "Traces", "store", [1, 2]),
+          box("alert", "Alert", "service", [2, 0]),
+        ],
+        edges: lines("api → metrics", "api → logs", "api → traces", "metrics → alert: page"),
+        }),
       program(
         "obs.py",
         `requests = [

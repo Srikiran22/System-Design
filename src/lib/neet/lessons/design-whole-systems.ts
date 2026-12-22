@@ -1,22 +1,5 @@
 import type { ContentSource, LessonBody } from "../types";
-import {
-  box,
-  diagram,
-  h2,
-  lines,
-  links,
-  note,
-  ol,
-  p,
-  pause,
-  primer,
-  program,
-  run,
-  sample,
-  table,
-  ul,
-  yourTurn,
-} from "./blocks";
+import { box, diagram, h2, lines, links, note, ol, p, pause, primer, program, run, sample, table, ul, yourTurn } from "./blocks";
 
 const design = (folder: string, changes: string): ContentSource =>
   primer(`/blob/master/solutions/system_design/${folder}/README.md`, changes);
@@ -2070,6 +2053,19 @@ for users in [1_000, 100_000, 1_000_000, 10_000_000]:
       p(
         "When someone opens a production web app for the first time, the request crosses half a dozen components before a single row comes back. Seeing the time budget side by side shows you where optimization actually pays off.",
       ),
+      diagram({
+        title: "Path of a fresh web request",
+        alt: "A request travels from the client through DNS and TLS, a load balancer, and an API server to either the cache or the database.",
+        nodes: [
+          box("client", "Client", "client", [0, 0]),
+          box("edge", "TLS / WAF", "network", [1, 0]),
+          box("lb", "Load balancer", "network", [2, 0]),
+          box("api", "API server", "service", [3, 0], "many"),
+          box("cache", "Cache", "cache", [4, 0]),
+          box("db", "Database", "store", [4, 1]),
+        ],
+        edges: lines("client → edge: HTTPS", "edge → lb", "lb → api", "api → cache: read", "api → db: miss"),
+        }),
       program(
         "web_path.py",
         `steps = [
