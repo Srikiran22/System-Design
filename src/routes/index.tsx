@@ -45,8 +45,11 @@ function Home() {
         code), plus hands-on labs and a 6-step final project. The programs need Python 3 and nothing
         else. You do not need an account.
       </p>
-      <div className="mt-7">
+      <div className="mt-7 flex flex-wrap items-center gap-4">
         <StartButton phases={phases} />
+        <Link href="/start" className="btn-soft">
+          Optional prerequisite check
+        </Link>
       </div>
 
       <section className="mt-14 max-w-[62rem]">
