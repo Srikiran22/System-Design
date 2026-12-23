@@ -1,5 +1,21 @@
 import type { LessonBody } from "../types";
-import { box, diagram, h2, lines, links, note, ol, p, pause, primer, program, run, table, ul, yourTurn } from "./blocks";
+import {
+  box,
+  diagram,
+  h2,
+  lines,
+  links,
+  note,
+  ol,
+  p,
+  pause,
+  primer,
+  program,
+  run,
+  table,
+  ul,
+  yourTurn,
+} from "./blocks";
 
 const lessons: Record<string, LessonBody> = {
   "why-busy-is-slow": {
@@ -1488,7 +1504,7 @@ second 15: ['10.0.0.5']`,
           box("db", "Database", "store", [3, 0]),
         ],
         edges: lines("browser → cdn: miss", "cdn → cache: miss", "cache → db: miss"),
-        }),
+      }),
       program(
         "layers.py",
         `layers = [
@@ -1590,11 +1606,7 @@ t=1.4s -> block`,
         id: "rate-limit-1",
         skillId: "sd-scale",
         q: "A token bucket has capacity 3 and refills 1 token per second. After it is emptied, 4 seconds pass with no traffic. How many requests can pass immediately?",
-        options: [
-          "4 requests",
-          "3 requests",
-          "1 request",
-        ],
+        options: ["4 requests", "3 requests", "1 request"],
         answer: 1,
         why: "The bucket never holds more than its capacity, so extra refill time is capped at 3 tokens.",
       }),

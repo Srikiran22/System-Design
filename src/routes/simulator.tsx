@@ -30,8 +30,8 @@ function QueueSim() {
   return (
     <div className="space-y-6">
       <p className="max-w-[43rem] text-muted">
-        Simplified deterministic model: constant arrival rate for the burst window, then zero.
-        Shows how quickly a queue builds when arrival exceeds capacity.
+        Simplified deterministic model: constant arrival rate for the burst window, then zero. Shows
+        how quickly a queue builds when arrival exceeds capacity.
       </p>
 
       <div className="grid max-w-[43rem] gap-5 sm:grid-cols-3">
@@ -85,7 +85,9 @@ function QueueSim() {
         </div>
         <div className="border border-line bg-surface-1 p-4">
           <p className="text-xs text-muted">Status during burst</p>
-          <p className={`mt-1 font-mono text-lg font-bold ${result.unstable ? "text-warn" : "text-ok"}`}>
+          <p
+            className={`mt-1 font-mono text-lg font-bold ${result.unstable ? "text-warn" : "text-ok"}`}
+          >
             {result.unstable ? "Growing" : "Stable"}
           </p>
         </div>
@@ -216,16 +218,22 @@ function QuorumSim() {
       </button>
 
       <div className="grid max-w-[56rem] gap-4 sm:grid-cols-2">
-        <div className={`border p-5 ${split ? "border-warn bg-surface-1" : "border-ok bg-surface-1"}`}>
+        <div
+          className={`border p-5 ${split ? "border-warn bg-surface-1" : "border-ok bg-surface-1"}`}
+        >
           <p className="text-sm font-bold text-white">Side A (2 nodes: N1, N2)</p>
-          <p className="mt-2 font-mono text-sm text-muted">Nodes reachable: {split ? "2 / 5" : "5 / 5"}</p>
+          <p className="mt-2 font-mono text-sm text-muted">
+            Nodes reachable: {split ? "2 / 5" : "5 / 5"}
+          </p>
           <p className={`mt-3 font-bold ${split ? "text-warn" : "text-ok"}`}>
             {split ? "Writes blocked (no majority)" : "Writes accepted (majority)"}
           </p>
         </div>
         <div className="border border-ok bg-surface-1 p-5">
           <p className="text-sm font-bold text-white">Side B (3 nodes: N3, N4, N5)</p>
-          <p className="mt-2 font-mono text-sm text-muted">Nodes reachable: {split ? "3 / 5" : "5 / 5"}</p>
+          <p className="mt-2 font-mono text-sm text-muted">
+            Nodes reachable: {split ? "3 / 5" : "5 / 5"}
+          </p>
           <p className="mt-3 font-bold text-ok">Writes accepted (majority)</p>
         </div>
       </div>

@@ -1,5 +1,21 @@
 import type { LessonBody } from "../types";
-import { box, diagram, h2, lines, links, note, p, pause, primer, program, run, sample, table, ul, yourTurn } from "./blocks";
+import {
+  box,
+  diagram,
+  h2,
+  lines,
+  links,
+  note,
+  p,
+  pause,
+  primer,
+  program,
+  run,
+  sample,
+  table,
+  ul,
+  yourTurn,
+} from "./blocks";
 
 const lessons: Record<string, LessonBody> = {
   "in-a-row-and-side-by-side": {
@@ -704,7 +720,7 @@ either is enough:  1 - (1 - A) × (1 - B)      1 - 0.001 × 0.001        =  99.9
           box("alert", "Alert", "service", [2, 0]),
         ],
         edges: lines("api → metrics", "api → logs", "api → traces", "metrics → alert: page"),
-        }),
+      }),
       program(
         "obs.py",
         `requests = [

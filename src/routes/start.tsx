@@ -131,7 +131,8 @@ function StartCheckPage() {
                   <p className="mt-1">{item.why}</p>
                   {!right && (
                     <p className="mt-2 text-muted">
-                      Refresher: <TextLink href={item.refresher.href}>{item.refresher.label}</TextLink>
+                      Refresher:{" "}
+                      <TextLink href={item.refresher.href}>{item.refresher.label}</TextLink>
                     </p>
                   )}
                 </div>
@@ -157,9 +158,6 @@ function StartCheckPage() {
 
 export const Route = createFileRoute("/start")({
   head: () =>
-    pageHead(
-      "Ready to start?",
-      "An optional 4-question prerequisite check before Phase 0.",
-    ),
+    pageHead("Ready to start?", "An optional 4-question prerequisite check before Phase 0."),
   component: StartCheckPage,
 });

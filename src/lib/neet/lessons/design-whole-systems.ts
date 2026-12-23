@@ -1,5 +1,22 @@
 import type { ContentSource, LessonBody } from "../types";
-import { box, diagram, h2, lines, links, note, ol, p, pause, primer, program, run, sample, table, ul, yourTurn } from "./blocks";
+import {
+  box,
+  diagram,
+  h2,
+  lines,
+  links,
+  note,
+  ol,
+  p,
+  pause,
+  primer,
+  program,
+  run,
+  sample,
+  table,
+  ul,
+  yourTurn,
+} from "./blocks";
 
 const design = (folder: string, changes: string): ContentSource =>
   primer(`/blob/master/solutions/system_design/${folder}/README.md`, changes);
@@ -2064,8 +2081,14 @@ for users in [1_000, 100_000, 1_000_000, 10_000_000]:
           box("cache", "Cache", "cache", [4, 0]),
           box("db", "Database", "store", [4, 1]),
         ],
-        edges: lines("client → edge: HTTPS", "edge → lb", "lb → api", "api → cache: read", "api → db: miss"),
-        }),
+        edges: lines(
+          "client → edge: HTTPS",
+          "edge → lb",
+          "lb → api",
+          "api → cache: read",
+          "api → db: miss",
+        ),
+      }),
       program(
         "web_path.py",
         `steps = [
