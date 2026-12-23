@@ -14,6 +14,7 @@
     "format": "prettier --write .",
     "test": "vitest run",
     "test:watch": "vitest",
+    "test:e2e": "playwright test",
     "seed:sqlite": "node --experimental-strip-types scripts/seed-sqlite.ts",
     "import:course": "node --experimental-strip-types scripts/import-course.ts",
     "validate:pack": "node --experimental-strip-types scripts/validate-pack.ts",
@@ -81,6 +82,7 @@
   },
   "devDependencies": {
     "@eslint/js": "^9.32.0",
+    "@playwright/test": "^1.66.1",
     "@testing-library/jest-dom": "^6.6.0",
     "@testing-library/react": "^16.0.0",
     "@types/node": "^22.16.5",

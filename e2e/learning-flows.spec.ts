@@ -37,29 +37,40 @@ test.describe("Lesson predict-before-reveal", () => {
   test("hides Python output initially, reveals on click, and hides again cleanly", async ({
     page,
   }) => {
-    await page.goto("/learn/keep-the-data-right/payments-and-ledgers");
+    // Wait for client hydration before triggering keyboard interaction on SSR HTML.
+    await page.goto("/learn/keep-the-data-right/payments-and-ledgers", {
+      waitUntil: "networkidle",
+    });
 
     const revealButton = page.getByRole("button", { name: "Predict the output, then show it" });
     await expect(revealButton).toBeVisible();
 
+    // Scope assertions to the output <samp> inside this run block so we don't match Python source strings.
+    const runBlock = page.locator("figure").filter({
+      has: page.getByRole("button", { name: /^(Predict the output, then show it|Hide output)$/ }),
+    });
+    const output = runBlock.locator("samp");
+
     // Output must not be visible before the learner reveals it
-    await expect(page.getByText("duplicate ignored")).not.toBeVisible();
+    await expect(output).toBeHidden();
 
     // Reveal output with keyboard Enter for accessibility check
     await revealButton.focus();
     await page.keyboard.press("Enter");
-    await expect(page.getByText("duplicate ignored")).toBeVisible();
-    await expect(page.getByText("drift: 0")).toBeVisible();
+    await expect(output).toBeVisible();
+    await expect(output).toContainText("duplicate ignored");
+    await expect(output).toContainText("drift: 0");
 
     // Hide again and verify consistent state
-    const hideButton = page.getByRole("button", { name: "Hide output" });
+    const hideButton = runBlock.getByRole("button", { name: "Hide output" });
     await expect(hideButton).toBeVisible();
     await hideButton.click();
-    await expect(page.getByText("duplicate ignored")).not.toBeVisible();
+    await expect(output).toBeHidden();
     await expect(revealButton).toBeVisible();
 
     // Re-reveal once more
     await revealButton.click();
-    await expect(page.getByText("duplicate ignored")).toBeVisible();
+    await expect(output).toBeVisible();
+    await expect(output).toContainText("duplicate ignored");
   });
 });

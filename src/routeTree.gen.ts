@@ -17,7 +17,10 @@ import { Route as ExercisesRouteImport } from './routes/exercises'
 import { Route as HealthRouteImport } from './routes/health'
 import { Route as LabsRouteImport } from './routes/labs'
 import { Route as MethodRouteImport } from './routes/method'
+import { Route as ProgressRouteImport } from './routes/progress'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
+import { Route as SimulatorRouteImport } from './routes/simulator'
+import { Route as StartRouteImport } from './routes/start'
 import { Route as LibraryIndexRouteImport } from './routes/library.index'
 import { Route as LibrarySlugRouteImport } from './routes/library.$slug'
 import { Route as PathsIndexRouteImport } from './routes/paths.index'
@@ -65,9 +68,24 @@ const MethodRoute = MethodRouteImport.update({
   path: '/method',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ProgressRoute = ProgressRouteImport.update({
+  id: '/progress',
+  path: '/progress',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ResetPasswordRoute = ResetPasswordRouteImport.update({
   id: '/reset-password',
   path: '/reset-password',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SimulatorRoute = SimulatorRouteImport.update({
+  id: '/simulator',
+  path: '/simulator',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const StartRoute = StartRouteImport.update({
+  id: '/start',
+  path: '/start',
   getParentRoute: () => rootRouteImport,
 } as any)
 const LibraryIndexRoute = LibraryIndexRouteImport.update({
@@ -115,7 +133,10 @@ export interface FileRoutesByFullPath {
   '/health': typeof HealthRoute
   '/labs': typeof LabsRoute
   '/method': typeof MethodRoute
+  '/progress': typeof ProgressRoute
   '/reset-password': typeof ResetPasswordRoute
+  '/simulator': typeof SimulatorRoute
+  '/start': typeof StartRoute
   '/library/$slug': typeof LibrarySlugRoute
   '/paths/$slug': typeof PathsSlugRoute
   '/library/': typeof LibraryIndexRoute
@@ -132,7 +153,10 @@ export interface FileRoutesByTo {
   '/health': typeof HealthRoute
   '/labs': typeof LabsRoute
   '/method': typeof MethodRoute
+  '/progress': typeof ProgressRoute
   '/reset-password': typeof ResetPasswordRoute
+  '/simulator': typeof SimulatorRoute
+  '/start': typeof StartRoute
   '/library/$slug': typeof LibrarySlugRoute
   '/paths/$slug': typeof PathsSlugRoute
   '/library': typeof LibraryIndexRoute
@@ -151,7 +175,10 @@ export interface FileRoutesById {
   '/health': typeof HealthRoute
   '/labs': typeof LabsRoute
   '/method': typeof MethodRoute
+  '/progress': typeof ProgressRoute
   '/reset-password': typeof ResetPasswordRoute
+  '/simulator': typeof SimulatorRoute
+  '/start': typeof StartRoute
   '/library/$slug': typeof LibrarySlugRoute
   '/paths/$slug': typeof PathsSlugRoute
   '/library/': typeof LibraryIndexRoute
@@ -170,7 +197,10 @@ export interface FileRouteTypes {
     | '/health'
     | '/labs'
     | '/method'
+    | '/progress'
     | '/reset-password'
+    | '/simulator'
+    | '/start'
     | '/library/$slug'
     | '/paths/$slug'
     | '/library/'
@@ -187,7 +217,10 @@ export interface FileRouteTypes {
     | '/health'
     | '/labs'
     | '/method'
+    | '/progress'
     | '/reset-password'
+    | '/simulator'
+    | '/start'
     | '/library/$slug'
     | '/paths/$slug'
     | '/library'
@@ -205,7 +238,10 @@ export interface FileRouteTypes {
     | '/health'
     | '/labs'
     | '/method'
+    | '/progress'
     | '/reset-password'
+    | '/simulator'
+    | '/start'
     | '/library/$slug'
     | '/paths/$slug'
     | '/library/'
@@ -224,7 +260,10 @@ export interface RootRouteChildren {
   HealthRoute: typeof HealthRoute
   LabsRoute: typeof LabsRoute
   MethodRoute: typeof MethodRoute
+  ProgressRoute: typeof ProgressRoute
   ResetPasswordRoute: typeof ResetPasswordRoute
+  SimulatorRoute: typeof SimulatorRoute
+  StartRoute: typeof StartRoute
   LibrarySlugRoute: typeof LibrarySlugRoute
   PathsSlugRoute: typeof PathsSlugRoute
   LibraryIndexRoute: typeof LibraryIndexRoute
@@ -290,11 +329,32 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof MethodRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/progress': {
+      id: '/progress'
+      path: '/progress'
+      fullPath: '/progress'
+      preLoaderRoute: typeof ProgressRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/reset-password': {
       id: '/reset-password'
       path: '/reset-password'
       fullPath: '/reset-password'
       preLoaderRoute: typeof ResetPasswordRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/simulator': {
+      id: '/simulator'
+      path: '/simulator'
+      fullPath: '/simulator'
+      preLoaderRoute: typeof SimulatorRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/start': {
+      id: '/start'
+      path: '/start'
+      fullPath: '/start'
+      preLoaderRoute: typeof StartRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/library/': {
@@ -371,7 +431,10 @@ const rootRouteChildren: RootRouteChildren = {
   HealthRoute: HealthRoute,
   LabsRoute: LabsRoute,
   MethodRoute: MethodRoute,
+  ProgressRoute: ProgressRoute,
   ResetPasswordRoute: ResetPasswordRoute,
+  SimulatorRoute: SimulatorRoute,
+  StartRoute: StartRoute,
   LibrarySlugRoute: LibrarySlugRoute,
   PathsSlugRoute: PathsSlugRoute,
   LibraryIndexRoute: LibraryIndexRoute,

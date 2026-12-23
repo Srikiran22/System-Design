@@ -39,5 +39,18 @@ jobs:
         run: npm run build
       - name: Application route smoke checks
         run: npm run smoke
+      - name: Install Playwright Chromium
+        run: npx playwright install --with-deps chromium
+      - name: Playwright E2E tests (desktop & mobile)
+        run: npm run test:e2e
+      - name: Upload Playwright report on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: |
+            playwright-report/
+            test-results/
+          retention-days: 7
       - name: Dependency vulnerability audit (high/critical)
         run: npm audit --audit-level=high

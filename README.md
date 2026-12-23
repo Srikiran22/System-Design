@@ -118,13 +118,14 @@ npm ci
 npm run dev
 ```
 
-Open `http://localhost:3000`.
+Open `http://127.0.0.1:8080`.
 
 | Command | Purpose |
 | --- | --- |
-| `npm run dev` | Start the development server |
+| `npm run dev` | Start the development server (`http://127.0.0.1:8080`) |
 | `npm run build` | Build production client and server bundles |
 | `npm run smoke` | Smoke-check the home page, `/health`, and `/paths` over HTTP |
+| `npm run test:e2e` | Run Playwright E2E tests (desktop & mobile; starts `vite dev` on `127.0.0.1:8080` unless `BASE_URL` is set) |
 | `npm test` | Run Vitest unit and security regression tests |
 | `npm run typecheck` | Run the TypeScript compiler |
 | `npm run lint` | Run ESLint |
@@ -133,6 +134,16 @@ Open `http://localhost:3000`.
 | `npm run generate:sources` | Regenerate the source enrichment module from `content/pack/` |
 | `npm run seed:sqlite` | Rebuild local `.data/system_design.sqlite` (default path; override with server-only `SQLITE_DB_PATH`) |
 | `npm run import:course -- --file docs/curriculum/COURSE_BUNDLE_TEMPLATE.json --dry-run` | Validate the sample course bundle without importing it |
+
+### Running Playwright E2E tests
+
+```bash
+npm ci
+npx playwright install chromium   # Linux CI uses: npx playwright install --with-deps chromium
+npm run test:e2e
+```
+
+By default, `playwright.config.ts` starts the Vite dev server at `http://127.0.0.1:8080` via `webServer` (reusing an existing local server outside CI). Set `BASE_URL` to test against an already-running server instead. Failure screenshots and traces are saved to `test-results/`, and CI uploads `playwright-report/` and `test-results/` on failure.
 
 When the canonical pack changes, follow [Content Governance](./docs/CONTENT_GOVERNANCE.md): update `content/pack/`, regenerate source enrichment, validate the pack and mirror, then refresh local/cloud data through the approved import workflow.
 
